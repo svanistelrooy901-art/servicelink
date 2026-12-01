@@ -161,6 +161,24 @@ CREATE TRIGGER sl_guard_reservation BEFORE INSERT ON sl_guard WHEN NEW.code = 'r
 BEGIN SELECT RAISE(ABORT, 'Reservation is no longer active.'); END;
 CREATE TRIGGER sl_guard_request_key BEFORE INSERT ON sl_guard WHEN NEW.code = 'request_key'
 BEGIN SELECT RAISE(ABORT, 'Request key already used.'); END;
+CREATE TRIGGER sl_guard_no_payment_window BEFORE INSERT ON sl_guard WHEN NEW.code = 'no_payment_window'
+BEGIN SELECT RAISE(ABORT, 'No active payment window. Contact the provider if already paid.'); END;
+CREATE TRIGGER sl_guard_customer_cancel BEFORE INSERT ON sl_guard WHEN NEW.code = 'customer_cancel'
+BEGIN SELECT RAISE(ABORT, 'Contact the provider to cancel this booking.'); END;
+CREATE TRIGGER sl_guard_decline BEFORE INSERT ON sl_guard WHEN NEW.code = 'decline'
+BEGIN SELECT RAISE(ABORT, 'Only pending requests can be declined.'); END;
+CREATE TRIGGER sl_guard_closed BEFORE INSERT ON sl_guard WHEN NEW.code = 'closed'
+BEGIN SELECT RAISE(ABORT, 'Booking is already closed.'); END;
+CREATE TRIGGER sl_guard_complete BEFORE INSERT ON sl_guard WHEN NEW.code = 'complete'
+BEGIN SELECT RAISE(ABORT, 'Complete a confirmed booking after it ends.'); END;
+CREATE TRIGGER sl_guard_media_quota BEFORE INSERT ON sl_guard WHEN NEW.code = 'media_quota'
+BEGIN SELECT RAISE(ABORT, 'Media quota reached.'); END;
+CREATE TRIGGER sl_guard_media_upload BEFORE INSERT ON sl_guard WHEN NEW.code = 'media_upload'
+BEGIN SELECT RAISE(ABORT, 'Media upload unavailable.'); END;
+CREATE TRIGGER sl_guard_block_unavailable BEFORE INSERT ON sl_guard WHEN NEW.code = 'block_unavailable'
+BEGIN SELECT RAISE(ABORT, 'Block unavailable.'); END;
+CREATE TRIGGER sl_guard_not_enabled BEFORE INSERT ON sl_guard WHEN NEW.code = 'not_enabled'
+BEGIN SELECT RAISE(ABORT, 'Booking requests are not enabled.'); END;
 CREATE TRIGGER sl_guard_unknown BEFORE INSERT ON sl_guard
-WHEN NEW.code NOT IN ('time_unavailable', 'revision', 'not_requested', 'payment_window', 'reservation', 'request_key')
+WHEN NEW.code NOT IN ('time_unavailable', 'revision', 'not_requested', 'payment_window', 'reservation', 'request_key', 'no_payment_window', 'customer_cancel', 'decline', 'closed', 'complete', 'media_quota', 'media_upload', 'block_unavailable', 'not_enabled')
 BEGIN SELECT RAISE(ABORT, 'Unable to complete this request.'); END;

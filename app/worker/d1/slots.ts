@@ -13,16 +13,31 @@ const MINUTE = 60_000;
 
 export class SlotError extends Error {}
 
-/** Messages raised by sl_guard triggers in d1/migrations/0001_sl_core.sql. */
-const guardMessages = [
-  'Time unavailable.',
-  'Bookings changed in another tab. Refresh before trying again.',
-  'Invalid acceptance or payment deadline.',
-  'Booking is not in an active payment window.',
-  'Reservation is no longer active.',
-  'Request key already used.',
-  'Unable to complete this request.',
-];
+/** Messages raised by sl_guard triggers in d1/migrations/0001_sl_core.sql, by code. */
+export const GUARD = {
+  time_unavailable: 'Time unavailable.',
+  revision: 'Bookings changed in another tab. Refresh before trying again.',
+  not_requested: 'Invalid acceptance or payment deadline.',
+  payment_window: 'Booking is not in an active payment window.',
+  reservation: 'Reservation is no longer active.',
+  request_key: 'Request key already used.',
+  no_payment_window: 'No active payment window. Contact the provider if already paid.',
+  customer_cancel: 'Contact the provider to cancel this booking.',
+  decline: 'Only pending requests can be declined.',
+  closed: 'Booking is already closed.',
+  complete: 'Complete a confirmed booking after it ends.',
+  media_quota: 'Media quota reached.',
+  media_upload: 'Media upload unavailable.',
+  block_unavailable: 'Block unavailable.',
+  not_enabled: 'Booking requests are not enabled.',
+} as const;
+export type GuardCode = keyof typeof GUARD;
+const guardMessages = [...Object.values(GUARD), 'Unable to complete this request.'];
+
+/** Abort the batch with GUARD[code] when `failWhen` (an SQL boolean expression) is true. */
+export function guard(db: D1Database, code: GuardCode, failWhen: string, ...binds: unknown[]) {
+  return db.prepare(`INSERT INTO sl_guard(code) SELECT '${code}' WHERE ${failWhen}`).bind(...binds);
+}
 
 /** Turn a D1 batch failure into the guard's user-safe message, or rethrow. */
 export function guardError(error: unknown): never {
@@ -32,7 +47,7 @@ export function guardError(error: unknown): never {
   throw error;
 }
 
-async function run(db: D1Database, statements: D1PreparedStatement[]) {
+export async function run(db: D1Database, statements: D1PreparedStatement[]) {
   try {
     return await db.batch(statements);
   } catch (error) {
@@ -53,7 +68,7 @@ export function expireStatements(db: D1Database, providerId: string, now: number
 }
 
 /** Guard: abort unless the owner's settings revision still equals the one they saw. */
-function revisionGuard(db: D1Database, ownerId: string, revision: number) {
+export function revisionGuard(db: D1Database, ownerId: string, revision: number) {
   return db
     .prepare(
       "INSERT INTO sl_guard(code) SELECT 'revision' WHERE NOT EXISTS (SELECT 1 FROM sl_booking_settings WHERE user_id = ?1 AND revision = ?2)",
@@ -62,7 +77,7 @@ function revisionGuard(db: D1Database, ownerId: string, revision: number) {
 }
 
 /** Guard: abort when [start, reservedEnd) overlaps any live reservation of this provider. */
-function overlapGuard(db: D1Database, providerId: string, start: number, reservedEnd: number) {
+export function overlapGuard(db: D1Database, providerId: string, start: number, reservedEnd: number) {
   return db
     .prepare(
       "INSERT INTO sl_guard(code) SELECT 'time_unavailable' WHERE EXISTS (SELECT 1 FROM sl_capacity WHERE provider_id = ?1 AND starts_at < ?3 AND reserved_end > ?2)",
