@@ -340,11 +340,21 @@ test('D1 profile routes: public read and list without user ids, HTTP guards, clo
     assert.equal((await get('/api/profile/list', {}, env)).status, 404);
     assert.equal((await post('/api/profile/public', { slug: 'route-test' }, {}, env)).status, 404);
 
-    for (let i = 0; i < 60; i++) assert.equal((await get('/api/profile/list', ip(2))).status, 200);
-    assert.equal((await get('/api/profile/list', ip(2))).status, 429);
-    for (let i = 0; i < 120; i++)
-      assert.equal((await post('/api/profile/public', { slug: 'route-test' }, ip(3))).status, 200);
-    assert.equal((await post('/api/profile/public', { slug: 'route-test' }, ip(3))).status, 429);
+    // Freeze the clock so every request lands in one fixed rate window;
+    // otherwise the loop can cross a window boundary and request 61 passes.
+    const realNow = Date.now;
+    const frozen = realNow();
+    Date.now = () => frozen;
+    try {
+      for (let i = 0; i < 60; i++)
+        assert.equal((await get('/api/profile/list', ip(2))).status, 200);
+      assert.equal((await get('/api/profile/list', ip(2))).status, 429);
+      for (let i = 0; i < 120; i++)
+        assert.equal((await post('/api/profile/public', { slug: 'route-test' }, ip(3))).status, 200);
+      assert.equal((await post('/api/profile/public', { slug: 'route-test' }, ip(3))).status, 429);
+    } finally {
+      Date.now = realNow;
+    }
   } finally {
     await dispose();
   }
