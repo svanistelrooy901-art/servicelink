@@ -13,6 +13,7 @@ import {
   SlotError,
   verifyPayment,
 } from './slots.ts';
+import { listPublic, loadWorkspace, publicProfile, writeWorkspace } from './profile.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -697,6 +698,19 @@ export function d1Rpc(db: D1Database, clock: () => number = Date.now): D1Rpc {
           return await mediaAccess(db, args.p_id, args.p_owner, args.p_booking, args.p_token_hash, now);
         case 'sl_media_gc':
           return await mediaGc(db, args.p_owner, now);
+        case 'sl_profile_workspace':
+          return await loadWorkspace(db, me());
+        case 'sl_write_workspace':
+          return await writeWorkspace(
+            db,
+            owner?.id ?? fail('Sign in before editing a profile.'),
+            { draft: args.p_draft, snapshot: args.p_snapshot, revision: args.p_revision, action: args.p_action },
+            now,
+          );
+        case 'sl_public_profile':
+          return await publicProfile(db, args.p_slug);
+        case 'sl_public_profiles':
+          return await listPublic(db);
         case 'sl_media_deleted':
           await db.prepare("DELETE FROM sl_media_assets WHERE id = ?1 AND owner_id = ?2 AND state = 'deleting'").bind(args.p_id, args.p_owner).run();
           return null;

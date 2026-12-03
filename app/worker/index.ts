@@ -119,9 +119,23 @@ const safeMessages = [
   'Booking is already closed.',
   'Complete a confirmed booking after it ends.',
   'Booking requests are not enabled.',
+  'Sign in before editing a profile.',
+  'Invalid workspace action.',
+  'A profile draft is required.',
+  'Complete the required public profile fields.',
+  'Publication must match your draft.',
+  'Use your own uploaded Service Link images.',
+  'Use your own uploaded gallery pictures.',
+  'Use up to 6 projects and 24 portfolio pictures.',
+];
+/** Profile conflicts keep their own wording; the bookings conflict text below would mislead. */
+const profileConflicts = [
+  'This profile changed in another tab. Reload before saving.',
+  'That profile link is already taken. Choose another.',
 ];
 /** Map a database failure to a user-safe API error (shared by Supabase and D1). */
 export function databaseError(message: string, code = '', status = 400): ApiError {
+  if (profileConflicts.includes(message)) return new ApiError(409, message);
   if (/changed in another tab|Request key already used/.test(message))
     return new ApiError(409, 'Bookings changed or this request was already used. Refresh before trying again.');
   if (code === '23P01' || /Time unavailable|conflicting key/.test(message))
@@ -230,6 +244,42 @@ export async function handle(
     if (url.pathname.startsWith('/api/media/')) {
       const { media } = await import('./media.ts');
       return await media(request, env, rpc, () => authenticate(request, env, fetcher));
+    }
+    if (url.pathname.startsWith('/api/profile/')) {
+      // Profiles go through the Worker only on D1; the Supabase build reads PostgREST directly.
+      if (!usingD1(env)) throw new ApiError(404, 'Endpoint unavailable.');
+      if (url.pathname === '/api/profile/workspace' && request.method === 'GET') {
+        const user = await authenticate(request, env, fetcher);
+        return reply(await rpc('sl_profile_workspace', {}, user));
+      }
+      if (url.pathname === '/api/profile/list' && request.method === 'GET') {
+        await limit(request, env, rpc, 'profiles', 60, 60);
+        return reply(await rpc('sl_public_profiles', {}));
+      }
+      if (request.method !== 'POST') throw new ApiError(405, 'This endpoint requires POST.');
+      if (url.pathname === '/api/profile/write') {
+        const body = await readJson(request, 140000);
+        const user = await authenticate(request, env, fetcher);
+        return reply(
+          await rpc(
+            'sl_write_workspace',
+            {
+              p_draft: body.draft ?? null,
+              p_snapshot: body.snapshot ?? null,
+              p_revision: body.revision,
+              p_action: body.action,
+            },
+            user,
+          ),
+        );
+      }
+      if (url.pathname === '/api/profile/public') {
+        const body = await readJson(request, 10000);
+        await limit(request, env, rpc, 'profile', 120, 60);
+        if (typeof body.slug !== 'string' || !/^[a-z0-9-]{3,60}$/.test(body.slug)) return reply(null);
+        return reply(await rpc('sl_public_profile', { p_slug: body.slug }));
+      }
+      throw new ApiError(404, 'Endpoint unavailable.');
     }
     if (env.SL_BOOKINGS_ENABLED !== 'true')
       throw new ApiError(503, 'Booking requests are not enabled yet.');
