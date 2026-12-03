@@ -2,14 +2,16 @@
 
 Six Claude Code subagents that work together on any software project.
 
-| Agent | Use it when | Edits files? |
-|---|---|---|
-| `researcher` | A decision needs outside facts: vendor, pricing, policy, regulation | No |
-| `architect` | Anything bigger than a one-file change, before coding | No |
-| `builder` | Writing the code and its tests | Yes |
-| `reviewer` | After every builder attempt: correctness, security, privacy, governance | No |
-| `tester` | After every builder attempt: tests, mutation check, end to end at 390px | No (tests go in the report; builder commits) |
-| `demo` | Mamu needs to see the change before deciding (screenshots + Malay captions) | Only outside the repo |
+| Agent | Use it when | Edits files? | Model |
+|---|---|---|---|
+| `researcher` | A decision needs outside facts: vendor, pricing, policy, regulation | No | Sonnet |
+| `architect` | Anything bigger than a one-file change, before coding | No | Opus |
+| `builder` | Writing the code and its tests | Yes | Opus |
+| `reviewer` | After every builder attempt: correctness, security, privacy, governance | No | Opus |
+| `tester` | After every builder attempt: tests, mutation check, end to end at 390px | No (tests go in the report; builder commits) | Opus |
+| `demo` | Mamu needs to see the change before deciding (screenshots + Malay captions) | Only outside the repo | Sonnet |
+
+Models are set by the `model:` line in each agent file (`opus` / `sonnet` = latest of that family). Mamu's choice (4 Dec 2026): Opus where judgment and code quality matter, Sonnet for research and demos to save usage. Change a model by editing that one line, here first, then sync to other repos.
 
 ## How to use
 
