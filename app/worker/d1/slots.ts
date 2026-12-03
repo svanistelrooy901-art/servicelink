@@ -30,6 +30,9 @@ export const GUARD = {
   media_upload: 'Media upload unavailable.',
   block_unavailable: 'Block unavailable.',
   not_enabled: 'Booking requests are not enabled.',
+  profile_revision: 'This profile changed in another tab. Reload before saving.',
+  own_images: 'Use your own uploaded Service Link images.',
+  own_gallery: 'Use your own uploaded gallery pictures.',
 } as const;
 export type GuardCode = keyof typeof GUARD;
 const guardMessages = [...Object.values(GUARD), 'Unable to complete this request.'];

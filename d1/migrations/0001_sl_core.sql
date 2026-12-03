@@ -179,6 +179,12 @@ CREATE TRIGGER sl_guard_block_unavailable BEFORE INSERT ON sl_guard WHEN NEW.cod
 BEGIN SELECT RAISE(ABORT, 'Block unavailable.'); END;
 CREATE TRIGGER sl_guard_not_enabled BEFORE INSERT ON sl_guard WHEN NEW.code = 'not_enabled'
 BEGIN SELECT RAISE(ABORT, 'Booking requests are not enabled.'); END;
+CREATE TRIGGER sl_guard_profile_revision BEFORE INSERT ON sl_guard WHEN NEW.code = 'profile_revision'
+BEGIN SELECT RAISE(ABORT, 'This profile changed in another tab. Reload before saving.'); END;
+CREATE TRIGGER sl_guard_own_images BEFORE INSERT ON sl_guard WHEN NEW.code = 'own_images'
+BEGIN SELECT RAISE(ABORT, 'Use your own uploaded Service Link images.'); END;
+CREATE TRIGGER sl_guard_own_gallery BEFORE INSERT ON sl_guard WHEN NEW.code = 'own_gallery'
+BEGIN SELECT RAISE(ABORT, 'Use your own uploaded gallery pictures.'); END;
 CREATE TRIGGER sl_guard_unknown BEFORE INSERT ON sl_guard
-WHEN NEW.code NOT IN ('time_unavailable', 'revision', 'not_requested', 'payment_window', 'reservation', 'request_key', 'no_payment_window', 'customer_cancel', 'decline', 'closed', 'complete', 'media_quota', 'media_upload', 'block_unavailable', 'not_enabled')
+WHEN NEW.code NOT IN ('time_unavailable', 'revision', 'not_requested', 'payment_window', 'reservation', 'request_key', 'no_payment_window', 'customer_cancel', 'decline', 'closed', 'complete', 'media_quota', 'media_upload', 'block_unavailable', 'not_enabled', 'profile_revision', 'own_images', 'own_gallery')
 BEGIN SELECT RAISE(ABORT, 'Unable to complete this request.'); END;
