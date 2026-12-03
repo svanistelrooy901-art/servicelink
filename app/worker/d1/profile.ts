@@ -57,9 +57,11 @@ const stringKeys = ['name', 'slug', 'headline', 'category', 'bio', 'base', 'lang
 const pictureKeys = ['id', 'src', 'caption'];
 const serviceKeys = ['id', 'name', 'description', 'price', 'priceBasis', 'durationMinutes', 'delivery'];
 const projectKeys = ['id', 'title', 'description', 'serviceId', 'pictures'];
-// Postgres [[:space:]] in the C locale is ASCII whitespace only. The `s` flag lets `.`
-// match every character, as Postgres `.` does; no `u` flag, so `i` folds ASCII only.
-const socialBad = /[ \t\n\v\f\r\\<>]/;
+// Postgres [[:space:]] under a glibc UTF-8 locale (C.UTF-8, checked on PGlite): ASCII
+// whitespace, U+0085 and the Unicode spaces below; unlike JS \s it excludes U+00A0,
+// U+1680, U+2007, U+202F and U+FEFF. The `s` flag lets `.` match every character, as
+// Postgres `.` does; no `u` flag, so `i` folds ASCII letters only, as `~*` does here.
+const socialBad = /[\t\n\v\f\r \u0085\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000\\<>]/;
 const socialHosts: Record<string, RegExp> = {
   facebook: /^https:\/\/((www[.]|m[.])?facebook[.]com|(www[.])?fb[.]com)([/?#].*)?$/is,
   instagram: /^https:\/\/(www[.])?instagram[.]com([/?#].*)?$/is,
