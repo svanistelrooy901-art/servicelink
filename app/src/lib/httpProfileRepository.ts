@@ -30,8 +30,7 @@ export function createHttpProfileRepository(
     const result = await response
       .json()
       .catch(() => ({ error: 'Service Link is temporarily unavailable.' }));
-    if (!response.ok)
-      throw new Error(result?.error ?? 'Service Link is temporarily unavailable.');
+    if (!response.ok) throw new Error(result?.error ?? 'Service Link is temporarily unavailable.');
     return result as T;
   }
   const workspace = (w: WireWorkspace | null): Workspace =>
