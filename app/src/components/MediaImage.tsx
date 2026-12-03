@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { useEffect, useState, type ImgHTMLAttributes } from 'react';
 import { isMediaReference } from '../lib/mediaReference';
-import { getSupabaseClient } from '../lib/supabase';
+import { getAccessToken } from '../lib/session';
 export function MediaImage({
   src = '',
   access,
@@ -32,10 +32,10 @@ export function MediaImage({
           signal: controller.signal,
         });
         if (!response.ok) {
-          const { data } = await getSupabaseClient().auth.getSession();
-          if (data.session)
+          const token = await getAccessToken();
+          if (token)
             response = await fetch(src, {
-              headers: { Authorization: `Bearer ${data.session.access_token}` },
+              headers: { Authorization: `Bearer ${token}` },
               cache: 'no-store',
               referrerPolicy: 'no-referrer',
               signal: controller.signal,
