@@ -1,7 +1,11 @@
-// Static checks on the D1 staging deploy workflow. Parses the YAML only; never runs it.
+// Checks on the D1 staging deploy workflow. Mostly parses the YAML; the smoke-test retry check
+// runs that one step offline with curl and sleep stubbed (no network).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 
 const text = readFileSync(
@@ -110,7 +114,7 @@ test('secret values go through stdin, generated ones are masked and only set whe
     assert.match(line, /^printf '%s' "\$[A-Za-z_]+" \| npx wrangler secret put /);
   assert.doesNotMatch(text, /secret put (SL_TOKEN_SECRET|SL_RATE_SECRET)/);
   assert.doesNotMatch(text, /--secrets-file|secret bulk/);
-  assert.match(run, /npx wrangler secret list --config wrangler\.staging-d1\.jsonc\)/);
+  assert.match(run, /listing=\$\(npx wrangler secret list --config wrangler\.staging-d1\.jsonc\) \|\| exit 1/);
   const generated = run.match(
     /for name in SL_TOKEN_SECRET SL_RATE_SECRET; do\s*\n\s*if ! grep -qx "\$name" <<< "\$names"; then\s*\n\s*value=\$\(openssl rand -hex 32\)\s*\n\s*echo "::add-mask::\$value"\s*\n\s*printf '%s' "\$value" \| npx wrangler secret put "\$name" --config wrangler\.staging-d1\.jsonc\s*\n\s*unset value\s*\n\s*fi\s*\n\s*done/,
   );
@@ -148,7 +152,68 @@ test('smoke test asserts health 200, unauthenticated profile 401 and noindex roo
   assert.match(smoke, /\.environment == "staging" and \.bookings == false and \.media == false/);
   assert.match(smoke, /\$SL_ORIGIN\/api\/profile\/workspace/);
   assert.match(smoke, /"\$code" != 401/);
+  // Both endpoint checks retry while a fresh deploy propagates; no unused loop variable.
+  assert.match(smoke, /for _ in \$\(seq 1 12\); do[\s\S]*\/api\/health[\s\S]*if \[ "\$code" = 200 \]; then break; fi/);
+  assert.match(
+    smoke,
+    /for _ in \$\(seq 1 6\); do[\s\S]*\/api\/profile\/workspace" \|\| true\)\s*\n\s*if \[ "\$code" = 401 \]; then break; fi/,
+  );
+  assert.doesNotMatch(smoke, /\battempt\b/);
   assert.match(smoke, /"\$SL_ORIGIN\/"/);
   assert.match(smoke, /x-robots-tag:\.\*noindex/i);
   assert.equal(step('Smoke test').env, undefined);
+});
+
+test('smoke test retries the 401 check and fails if it never gets 401', {
+  skip: spawnSync('bash', ['-c', 'command -v jq']).status !== 0,
+}, () => {
+  // Stub curl: health is 200 at once; workspace answers $WS_CODES in turn (last one repeats);
+  // / returns 200 with noindex. Stub sleep does nothing.
+  const curl = `#!/bin/bash
+url="\${@: -1}"
+case "$url" in
+  */api/health)
+    while [ $# -gt 0 ]; do if [ "$1" = -o ]; then printf '%s' '{"environment":"staging","bookings":false,"media":false}' > "$2"; fi; shift; done
+    printf 200;;
+  */api/profile/workspace)
+    n=$(cat "$WS_COUNT" 2>/dev/null || echo 0); echo $((n + 1)) > "$WS_COUNT"
+    read -ra codes <<< "$WS_CODES"
+    i=$(( n < \${#codes[@]} ? n : \${#codes[@]} - 1 ))
+    printf '%s' "\${codes[$i]}";;
+  */)
+    printf 'HTTP/2 200\r\nx-robots-tag: noindex, nofollow\r\n\r\n';;
+esac
+`;
+  const runSmoke = (codes: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'sl-smoke-'));
+    try {
+      writeFileSync(join(dir, 'curl'), curl);
+      writeFileSync(join(dir, 'sleep'), '#!/bin/bash\n');
+      chmodSync(join(dir, 'curl'), 0o755);
+      chmodSync(join(dir, 'sleep'), 0o755);
+      writeFileSync(join(dir, 'step.sh'), step('Smoke test').run!);
+      const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', join(dir, 'step.sh')], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          PATH: `${dir}:${process.env.PATH}`,
+          RUNNER_TEMP: dir,
+          SL_ORIGIN: 'https://servicelink-staging.fixture-sub.workers.dev',
+          WS_CODES: codes,
+          WS_COUNT: join(dir, 'count'),
+        },
+      });
+      return { status: r.status, out: r.stdout + r.stderr, tries: Number(readFileSync(join(dir, 'count'), 'utf8')) };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const late = runSmoke('404 503 401');
+  assert.equal(late.status, 0, late.out);
+  assert.equal(late.tries, 3, 'stops retrying at the first 401');
+  assert.match(late.out, /Smoke test passed/);
+  const never = runSmoke('200');
+  assert.notEqual(never.status, 0, 'a workspace that answers 200 without sign-in must fail');
+  assert.equal(never.tries, 6);
+  assert.match(never.out, /::error::\/api\/profile\/workspace without sign-in returned 200, expected 401\./);
 });

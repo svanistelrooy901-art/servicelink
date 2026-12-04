@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 // @ts-ignore Node-side build module is deliberately separate from browser/Worker code.
 import { parseJsonc, readJsonc, validateStaging } from '../scripts/staging-config.mjs';
@@ -141,6 +141,76 @@ test('validateStaging D1 refuses non-canonical origins', () => {
 test('validateStaging rejects backends other than supabase and d1', () => {
   for (const backend of ['local', 'demo', '', undefined])
     assert.ok(validateStaging({ ...d1Browser, VITE_DATA_BACKEND: backend }, config).length);
+});
+
+test('validateStaging D1 rejects flags that match each other but are not true/false', () => {
+  for (const bad of ['yes', '1', 'TRUE', ''])
+    assert.ok(
+      validateStaging(
+        { ...d1Browser, VITE_SL_MEDIA_ENABLED: bad },
+        { ...config, vars: { ...config.vars, SL_MEDIA_ENABLED: bad } },
+      ).length,
+      bad,
+    );
+});
+
+// The two build tests below share dist-staging with the positive build test, so they live in
+// this file (node --test runs files in parallel but tests within a file in order).
+const runBuild = (extraEnv: Record<string, string>) =>
+  spawnSync(process.execPath, ['scripts/build-staging-d1.mjs'], {
+    cwd: fileURLToPath(app),
+    encoding: 'utf8',
+    env: { ...process.env, ...extraEnv },
+  });
+
+test('build:staging-d1 rejects output that contains a secret env value and removes it', () => {
+  // A fake "secret" whose value is guaranteed to appear in index.html.
+  const build = runBuild({ SL_TESTONLY_FAKE_API_KEY: 'Service Link · Digital Sambal' });
+  assert.equal(build.status, 1, build.stdout);
+  assert.match(build.stderr, /Build rejected: .* contains a credential/);
+  assert.doesNotMatch(build.stderr + build.stdout, /Service Link · Digital Sambal/);
+  assert.ok(!existsSync(new URL('dist-staging/', app)), 'rejected output must be deleted');
+});
+
+test('build:staging-d1 rejects credential-shaped text in any output file', () => {
+  // public/ is copied verbatim into dist-staging, so a probe there reaches the scan.
+  for (const probe of ['sb_secret_TESTONLY', 'eyJTESTONLY', 'https://slfixtureabcdefghijk.supabase.co']) {
+    const file = new URL('public/zz-credential-probe.txt', app);
+    writeFileSync(file, probe);
+    try {
+      const build = runBuild({});
+      assert.equal(build.status, 1, probe);
+      assert.match(build.stderr, /Build rejected: zz-credential-probe\.txt/, probe);
+      assert.ok(!existsSync(new URL('dist-staging/', app)), probe);
+    } finally {
+      rmSync(file, { force: true });
+    }
+  }
+});
+
+test('build:staging-d1 ignores Supabase values from .env.staging.local', (t) => {
+  const envFile = new URL('.env.staging.local', app);
+  if (existsSync(envFile)) return t.skip('a real .env.staging.local exists; not overwriting it');
+  writeFileSync(
+    envFile,
+    'VITE_SUPABASE_URL=https://slfixtureabcdefghijk.supabase.co\n' +
+      'VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture\nVITE_SL_PROJECT_REF=slfixtureabcdefghijk\n',
+  );
+  try {
+    const build = runBuild({});
+    assert.equal(build.status, 0, build.stderr);
+    for (const entry of readdirSync(new URL('dist-staging/', app), {
+      recursive: true,
+      withFileTypes: true,
+    }).filter((e) => e.isFile()))
+      assert.doesNotMatch(
+        readFileSync(`${entry.parentPath}/${entry.name}`, 'utf8'),
+        /slfixtureabcdefghijk|sb_publishable_fixture/,
+        entry.name,
+      );
+  } finally {
+    rmSync(envFile, { force: true });
+  }
 });
 
 test('build:staging-d1 output has no Supabase or credential text and a self-only CSP', () => {
