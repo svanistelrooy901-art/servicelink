@@ -81,7 +81,7 @@ For a later staging deployment, set SL-only origin/project/publishable vars and 
 
 ## 4. Optional R2 and Images bindings
 
-Review `wrangler.media.example.jsonc`; it is not the active configuration. Create an independent **private** `servicelink-staging-media` R2 bucket and bind it as `MEDIA` only after account/cost review. Disable public bucket access; all reads go through the authorization Worker. No signed URL or object key belongs in a profile.
+Review `wrangler.media.example.jsonc`; it is not the active configuration. The independent **private** `servicelink-staging-media` R2 bucket already exists (created 1 Dec 2026) and the D1 staging config binds it as `MEDIA` with `IMAGES` alongside; media stays off through `SL_MEDIA_ENABLED=false` until uploads are reviewed and tested. Disable public bucket access; all reads go through the authorization Worker. No signed URL or object key belongs in a profile.
 
 The `IMAGES` binding provides server-side image decoding/re-encoding. Transformations have separate usage billing in addition to R2/Workers; confirm account availability/cost before activation. If unavailable, leave uploads disabled. Do not substitute browser-only validation for the server step.
 
@@ -117,7 +117,7 @@ npx wrangler deploy --config wrangler.staging.generated.json --dry-run
 
 After authenticating to the intended owner Cloudflare account, use Wrangler's `secret put --help` guidance to set **SUPABASE_SECRET_KEY**, **SL_TOKEN_SECRET** and **SL_RATE_SECRET** on the generated staging config. `.dev.vars` provides local development values only: it is not uploaded by a deploy. Set secrets without echoing values or committing them. Then deploy explicitly with `npx wrangler deploy --config wrangler.staging.generated.json`. **Superseded for now:** `servicelink-staging` runs the D1 backend; do not deploy this generated Supabase config to it (see [D1 staging deploy](#d1-staging-deploy)). Do not run the demo deploy command for this step. Check that Auth Site URL and redirect URLs use the returned staging origin before enabling signup tests.
 
-Media comes next: private R2 and Images bindings, reviewed cost/account availability, corresponding server/browser flags and actual upload authorization tests. The initial generated config intentionally rejects media=true instead of pretending those bindings exist. No media resource, subscription or external email has been created by this phase.
+Media comes next: corresponding server/browser flags and actual upload authorization tests. This Supabase-era generated config has no media bindings and rejects media=true. The D1 staging config (below) already binds the private `servicelink-staging-media` R2 bucket (created 1 Dec 2026) and `IMAGES`, with media kept off through `SL_MEDIA_ENABLED=false`. No subscription or external email has been created by this phase.
 
 ## D1 staging deploy
 
@@ -135,18 +135,31 @@ npm run staging-d1:check   # wrangler deploy --dry-run with the D1 config
 
 ### Running the deploy
 
-The workflow is `.github/workflows/sl-staging-deploy.yml` ("SL staging deploy (D1)"). It only runs when started by hand, and its job is skipped unless the run is from `feat/sl-d1-staging`. It uses the GitHub environment `servicelink-staging`, which must hold:
+The workflow is `.github/workflows/sl-staging-deploy.yml` ("SL staging deploy (D1)"). It only runs when started by hand, and its job is skipped unless the run is from `feat/sl-d1-staging`. It uses the GitHub environment `servicelink-staging` for its secrets; the sender values are repository variables:
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | secret | Wrangler deploy, D1 migrations, Worker secrets, workers.dev subdomain lookup |
-| `CLOUDFLARE_ACCOUNT_ID` | secret | Target account |
-| `BREVO_API_KEY` | secret | Put as a Worker secret on every run (through stdin) |
-| `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | variable | Passed to the Worker as vars (the email is masked in logs) |
+| `CLOUDFLARE_API_TOKEN` | environment secret | Wrangler deploy, D1 migrations, Worker secrets, workers.dev subdomain lookup |
+| `CLOUDFLARE_ACCOUNT_ID` | environment secret | Target account |
+| `BREVO_API_KEY` | environment secret | Put as a Worker secret on every run (through stdin) |
+| `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | repository variable | Passed to the Worker as vars. Not secret: the email is the public From address on every message and both values appear in the env header of the first step that uses them (**Check environment inputs**) in the public run log; the later mask does not hide that |
+
+#### One-time GitHub setup (Mamu does this; values are pasted by hand, never committed)
+
+1. GitHub → repository **Settings** → **Environments** → **New environment** → name it `servicelink-staging`.
+2. **Deployment branches and tags** → **Selected branches and tags** → add `feat/sl-d1-staging`. Runs from any other branch then cannot read the environment's secrets.
+3. Optional: **Required reviewers** → add Mamu, so every run waits for approval before it starts.
+4. **Environment secrets** → add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `BREVO_API_KEY`.
+5. Then **Settings** → **Secrets and variables** → **Actions** → **Repository secrets** → delete the old repo-level copies of those three secrets.
+6. `BREVO_SENDER_EMAIL` and `BREVO_SENDER_NAME` stay as **repository variables**; no change needed.
+
+The workflow already declares `environment: servicelink-staging`, so `secrets.*` resolves to the environment secrets with no workflow change.
+
+After the first successful run: Cloudflare dashboard → Workers & Pages → `servicelink-staging` → **Settings** → **Variables and Secrets**. Check the secrets list and delete stale Supabase-era secrets (for example `SUPABASE_SECRET_KEY`) by hand. The D1 Worker only needs `SL_TOKEN_SECRET`, `SL_RATE_SECRET` and `BREVO_API_KEY`; the workflow never deletes secrets.
 
 To run it: GitHub → **Actions** → **SL staging deploy (D1)** → **Run workflow** → **Use workflow from: `feat/sl-d1-staging`** → **Run workflow**. GitHub only lists the workflow once the file is on `main`; the separate registration PR adds only that file, and runs from `main` do nothing because of the branch guard.
 
-What a run does, in order: `npm ci`, lint, tests, `build:staging-d1`, `staging-d1:check`, a check that the Brevo inputs exist, `wrangler d1 migrations apply servicelink-staging --remote`, looking up the workers.dev origin (masked in logs; if the lookup is not permitted it deploys once and reads the printed URL), deploy with `SL_APP_ORIGIN` and the Brevo sender as vars, then Worker secrets: `SL_TOKEN_SECRET` and `SL_RATE_SECRET` are generated only if missing (never rotated by a rerun, because rotating signs everyone out), and `BREVO_API_KEY` is set each run. A smoke test then requires `/api/health` 200 reporting staging with bookings and media off, `/api/profile/workspace` 401 without sign-in, and `/` 200 with `X-Robots-Tag: noindex`.
+What a run does, in order: `npm ci`, lint, tests, `build:staging-d1`, `staging-d1:check`, a check that the Brevo inputs exist, `wrangler d1 migrations apply servicelink-staging --remote`, looking up the workers.dev origin (masked in logs; if the lookup is not permitted it deploys once and reads the printed URL), deploy with `SL_APP_ORIGIN` and the Brevo sender as vars, then Worker secrets: `SL_TOKEN_SECRET` and `SL_RATE_SECRET` are generated only if missing (never rotated by a rerun, because rotating signs everyone out), and `BREVO_API_KEY` is set each run. If listing the existing secrets fails, the step stops before putting anything. A smoke test then requires `/api/health` 200 reporting staging with bookings and media off, `/api/profile/workspace` 401 without sign-in (both retried for a short while as the new version propagates), and `/` 200 with `X-Robots-Tag: noindex`.
 
 ### Rollback
 
