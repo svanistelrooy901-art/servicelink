@@ -55,7 +55,6 @@ test('signup → verify confirms the email and signs in with a uuid owner id, bu
   const after = await db.prepare('SELECT password_hash, email_verified_at FROM sl_users WHERE id = ?1').bind(row.id).first<any>();
   assert.equal(after.password_hash, null, 'confirming sets no password');
   assert.equal(after.email_verified_at, T0 + MINUTE);
-  assert.equal(await startReset(db, e, T0 + 2 * MINUTE), null, 'no reset link for an account without a password');
   assert.equal(await verifyEmail(db, token, T0 + 3 * MINUTE), null, 'single use');
 });
 
@@ -81,6 +80,20 @@ test('a verify session older than 15 minutes cannot set the first password', asy
   await assert.rejects(changePassword(db, stale, 'too-late-password', T0 + 15 * MINUTE + 1), { message: 'Sign in again to continue.' });
   assert.equal(await db.prepare('SELECT password_hash FROM sl_users WHERE email = ?1').bind(e).first('password_hash'), null);
   assert.equal(await login(db, e, 'too-late-password', T0 + 16 * MINUTE), null);
+});
+
+test('a confirmed account that missed the set-password window recovers through forgot password', async () => {
+  const e = email();
+  const grant = (await verifyEmail(db, await signup(db, e, T0), T0))!;
+  const late = T0 + 16 * MINUTE;
+  const stale = (await sessionUser(db, grant.token, late))!;
+  await assert.rejects(changePassword(db, stale, 'late-password', late), { message: 'Sign in again to continue.' });
+  assert.equal(await login(db, e, 'late-password', late), null);
+  const reset = await startReset(db, e, late);
+  assert.match(reset!, /^[0-9a-f]{64}$/, 'a confirmed account without a password still gets a reset link');
+  const recovered = (await recover(db, reset, late + MINUTE))!;
+  await changePassword(db, (await sessionUser(db, recovered.token, late + MINUTE))!, 'recovered-password', late + MINUTE);
+  assert.ok(await login(db, e, 'recovered-password', late + 2 * MINUTE));
 });
 
 test('a confirmed address gets no new signup token and keeps its password', async () => {

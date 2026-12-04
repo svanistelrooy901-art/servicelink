@@ -117,14 +117,17 @@ export async function login(db: D1Database, email: string, password: string, now
   return grant(db, user.id, now);
 }
 
-/** Forgot password. Returns a raw reset token only for a confirmed account with a password. */
+/**
+ * Forgot password. Returns a raw reset token for any confirmed account, including one
+ * that has no password yet (the link proves the owner holds the address).
+ */
 export async function startReset(db: D1Database, email: string, now: number): Promise<string | null> {
   const token = newToken();
   const issued = await db
     .prepare(
       `INSERT INTO sl_auth_tokens(token_hash, user_id, purpose, expires_at, created_at)
        SELECT ?1, id, 'reset', ?2, ?3 FROM sl_users
-       WHERE email = ?4 AND email_verified_at IS NOT NULL AND password_hash IS NOT NULL
+       WHERE email = ?4 AND email_verified_at IS NOT NULL
        RETURNING user_id`,
     )
     .bind(await sha256(token), now + RESET_TTL, now, email)

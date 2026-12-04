@@ -382,3 +382,23 @@ test('Supabase backend: authenticate() still asks Supabase Auth with the same re
   await assert.rejects(authenticate(req(), supabase, fetcher), { status: 401, message: 'Sign in required.' });
   assert.equal(calls.length, 2, 'no Supabase call without a bearer token');
 });
+
+test('a confirmed account past the set-password window gets a reset email and recovers (fake clock)', async () => {
+  const inbox = new Inbox();
+  const e = email();
+  let now = Date.now();
+  const c = client({ inbox, clock: () => now });
+  await c.post('/api/auth/signup', { email: e, password: 'never-kept-pw' });
+  const verified = await json(await c.post('/api/auth/verify', { token: new URL(inbox.link()).searchParams.get('token_hash') }));
+  assert.equal(verified.status, 200);
+  now += 16 * 60_000;
+  assert.equal((await c.post('/api/auth/password', { password: 'too-late-pw' }, verified.body.token)).status, 403);
+  assert.equal((await c.post('/api/auth/login', { email: e, password: 'too-late-pw' })).status, 401);
+  assert.equal((await c.post('/api/auth/forgot', { email: e, language: 'en' })).status, 200);
+  assert.equal(inbox.messages.length, 2);
+  assert.equal(inbox.last().subject, 'Reset your Service Link password');
+  const recovered = await json(await c.post('/api/auth/recover', { token: new URL(inbox.link()).searchParams.get('code') }));
+  assert.equal(recovered.status, 200);
+  assert.equal((await c.post('/api/auth/password', { password: 'recovered-pw' }, recovered.body.token)).status, 200);
+  assert.equal((await c.post('/api/auth/login', { email: e, password: 'recovered-pw' })).status, 200);
+});
