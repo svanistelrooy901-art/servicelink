@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getPlatformProxy } from 'wrangler';
+import { hashPassword } from '../worker/password.ts';
 
 const config = new URL('./fixtures/d1-test.wrangler.jsonc', import.meta.url).pathname;
 
@@ -24,4 +25,14 @@ export async function localD1() {
       rmSync(state, { recursive: true, force: true });
     },
   };
+}
+
+/** Seed one confirmed provider account (D1 sign-in) and return its owner id. Test data only. */
+export async function seedUser(db: D1Database, email: string, password: string, now = Date.now()) {
+  const id = crypto.randomUUID();
+  await db
+    .prepare('INSERT INTO sl_users(id, email, password_hash, email_verified_at, created_at, password_changed_at) VALUES (?1, ?2, ?3, ?4, ?4, ?4)')
+    .bind(id, email, await hashPassword(password), now)
+    .run();
+  return id;
 }
