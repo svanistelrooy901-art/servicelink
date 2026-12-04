@@ -1,11 +1,12 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Loader2, LockKeyhole } from 'lucide-react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ServiceLinkBrand } from '@/components/ServiceLinkBrand';
 import { useAuth } from '@/hooks/useAuth';
 import { clearPasswordSetupPending } from '@/lib/passwordSetup';
 import { currentUserId, updatePassword } from '@/lib/authClient';
+import { usingD1 } from '@/lib/config';
 
 const MINIMUM_PASSWORD_LENGTH = 8;
 
@@ -157,6 +158,18 @@ function PasswordSetupForm() {
           <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
             {t(error)}
           </p>
+        )}
+        {usingD1 && (
+          // D1 only: an owner who missed the first-password window can still get a password
+          // through a reset link instead of being stuck on this page.
+          <div className="mt-4 text-right">
+            <Link
+              to="/forgot-password"
+              className="text-sm font-medium text-primary-700 hover:underline"
+            >
+              {t('Forgot password?')}
+            </Link>
+          </div>
         )}
       </section>
     </main>
