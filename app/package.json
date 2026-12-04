@@ -20,6 +20,7 @@
     "worker:check": "wrangler deploy --dry-run --outdir .wrangler/review-bundle",
     "dev:worker": "wrangler dev --local",
     "test:language-browser": "node tests/language-browser.mjs",
+    "test:d1-browser": "node --experimental-strip-types tests/d1-browser.mjs",
     "staging:check": "node scripts/staging.mjs",
     "build:staging": "node scripts/staging.mjs --build"
   },
