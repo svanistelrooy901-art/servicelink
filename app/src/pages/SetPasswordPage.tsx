@@ -5,7 +5,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { ServiceLinkBrand } from '@/components/ServiceLinkBrand';
 import { useAuth } from '@/hooks/useAuth';
 import { clearPasswordSetupPending } from '@/lib/passwordSetup';
-import { getSupabaseClient } from '@/lib/supabase';
+import { currentUserId, updatePassword } from '@/lib/authClient';
 
 const MINIMUM_PASSWORD_LENGTH = 8;
 
@@ -62,14 +62,13 @@ function PasswordSetupForm() {
     submissionInFlight.current = true;
     setSubmitting(true);
     try {
-      const { data, error: identityError } = await getSupabaseClient().auth.getUser();
+      const identity = await currentUserId().catch(() => null);
       if (!mounted.current) return;
-      if (identityError || data.user?.id !== authenticatedUserId) {
+      if (identity !== authenticatedUserId) {
         throw new Error(t('Your account has changed. Sign in again before setting your password.'));
       }
-      const { error: updateError } = await getSupabaseClient().auth.updateUser({ password });
+      await updatePassword(password);
       if (!mounted.current) return;
-      if (updateError) throw updateError;
       clearPasswordSetupPending(authenticatedUserId);
       navigate('/dashboard', { replace: true });
     } catch (updateError) {

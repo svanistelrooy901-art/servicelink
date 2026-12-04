@@ -2,7 +2,7 @@ import { t } from '../i18n';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ServiceLinkBrand } from '../components/ServiceLinkBrand';
-import { getSupabaseClient } from '../lib/supabase';
+import { signUp } from '../lib/authClient';
 import { useAuth } from '../hooks/useAuth';
 export function SignupPage() {
   const { user } = useAuth();
@@ -17,12 +17,7 @@ export function SignupPage() {
     setBusy(true);
     setError('');
     try {
-      const { error: failure } = await getSupabaseClient().auth.signUp({
-        email: email.trim(),
-        password,
-        options: { emailRedirectTo: new URL('/auth/callback', window.location.origin).href },
-      });
-      if (failure) throw failure;
+      await signUp(email.trim(), password);
       setSent(true);
     } catch {
       setError(t('Unable to create your account. Please try again.'));

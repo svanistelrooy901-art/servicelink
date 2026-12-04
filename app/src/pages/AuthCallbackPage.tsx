@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isPasswordSetupPending, markPasswordSetupPending } from '@/lib/passwordSetup';
-import { getSupabaseClient } from '@/lib/supabase';
+import { callbackAuth } from '@/lib/authClient';
 import {
   createCallbackCompletion,
   getInvitationAccount,
@@ -29,7 +29,7 @@ export function AuthCallbackPage() {
   const navigate = useNavigate();
   const auth = useMemo(() => {
     try {
-      return getSupabaseClient().auth;
+      return callbackAuth();
     } catch {
       return null;
     }

@@ -4,7 +4,7 @@ import { Eye, EyeOff, Loader2, LockKeyhole } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ServiceLinkBrand } from '@/components/ServiceLinkBrand';
 import { useAuth } from '@/hooks/useAuth';
-import { getSupabaseClient } from '@/lib/supabase';
+import { updatePassword } from '@/lib/authClient';
 import { isRecoveryGrantValid, recoveryGrantKey } from '@/lib/recoveryGrant';
 
 export function ResetPasswordPage() {
@@ -31,8 +31,7 @@ export function ResetPasswordPage() {
     setSaving(true);
     setError('');
     try {
-      const { error: updateError } = await getSupabaseClient().auth.updateUser({ password });
-      if (updateError) throw updateError;
+      await updatePassword(password);
       sessionStorage.removeItem(recoveryGrantKey);
       navigate('/dashboard', { replace: true });
     } catch (failure) {
