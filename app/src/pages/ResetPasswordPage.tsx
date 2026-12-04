@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ServiceLinkBrand } from '@/components/ServiceLinkBrand';
 import { useAuth } from '@/hooks/useAuth';
 import { updatePassword } from '@/lib/authClient';
+import { clearPasswordSetupPending } from '@/lib/passwordSetup';
 import { isRecoveryGrantValid, recoveryGrantKey } from '@/lib/recoveryGrant';
 
 export function ResetPasswordPage() {
@@ -33,6 +34,8 @@ export function ResetPasswordPage() {
     try {
       await updatePassword(password);
       sessionStorage.removeItem(recoveryGrantKey);
+      // A password now exists, so a first-password prompt still pending must not come back.
+      if (user) clearPasswordSetupPending(user.id);
       navigate('/dashboard', { replace: true });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t('Unable to reset your password.'));
