@@ -166,7 +166,8 @@ try {
     await page.waitForURL(`${origin}/login`);
     checks++;
 
-    // 2. Signup → emailed link → confirm page (POST, not on load) → dashboard.
+    // 2. Signup → emailed link → confirm page (POST, not on load) → set password → dashboard.
+    //    Signup keeps no password, so the confirmed owner sets one before the dashboard.
     const email = `new-${width}@example.invalid`;
     await page.goto(`${origin}/signup`);
     await page.getByLabel('Email').fill(email);
@@ -183,6 +184,13 @@ try {
     await page.getByRole('button', { name: 'Confirm email and sign in' }).waitFor();
     assert.equal(await storedToken(), null, 'opening the link alone does not sign in');
     await page.getByRole('button', { name: 'Confirm email and sign in' }).click();
+    await page.waitForURL(`${origin}/auth/set-password`);
+    await page.getByRole('heading', { name: 'Set your password' }).waitFor();
+    await page.goto(`${origin}/dashboard`);
+    await page.waitForURL(`${origin}/auth/set-password`);
+    await page.getByLabel('New password').fill('first-password');
+    await page.getByLabel('Confirm password').fill('first-password');
+    await page.getByRole('button', { name: 'Continue to Service Link' }).click();
     await page.waitForURL(`${origin}/dashboard`);
     await page.getByRole('heading', { name: /Welcome/ }).waitFor();
     checks++;
@@ -208,7 +216,7 @@ try {
     checks++;
     await signOut();
     await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill('signup-password');
+    await page.getByLabel('Password').fill('first-password');
     await page.getByRole('button', { name: 'Sign In' }).click();
     await page.getByRole('alert').filter({ hasText: 'Email or password is incorrect' }).waitFor();
     await page.getByLabel('Password').fill('changed-password');

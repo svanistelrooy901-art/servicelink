@@ -4,6 +4,7 @@ import { CheckCircle2, Loader2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isPasswordSetupPending, markPasswordSetupPending } from '@/lib/passwordSetup';
 import { callbackAuth } from '@/lib/authClient';
+import { usingD1 } from '@/lib/config';
 import {
   createCallbackCompletion,
   getInvitationAccount,
@@ -105,6 +106,8 @@ export function AuthCallbackPage() {
       if (failure || !data.user) throw new Error(t('Verification failed.'));
       const active = await auth.getSession();
       if (!mounted.current || active.error || active.data.session?.user.id !== data.user.id) return;
+      // D1 keeps no password from signup: the owner sets one now, on this fresh session.
+      if (usingD1) markPasswordSetupPending(data.user.id);
       navigate(isPasswordSetupPending(data.user.id) ? '/auth/set-password' : '/dashboard', {
         replace: true,
       });
