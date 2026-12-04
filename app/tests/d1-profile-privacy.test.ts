@@ -1,5 +1,5 @@
 // Privacy probe: draft-only text and owner ids never reach the public profile routes.
-// Owner writes go through d1Rpc on real local D1 (owner routes return 503 until D1 sign-in);
+// Owner writes go through d1Rpc on real local D1 directly (no sign-in needed for the probe);
 // public reads go through the Worker's /api/profile/public and /api/profile/list.
 import test from 'node:test';
 import assert from 'node:assert/strict';

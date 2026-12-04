@@ -8,6 +8,7 @@ import {
   uuid,
 } from './booking.ts';
 import { d1Rpc, RpcError } from './d1/rpc.ts';
+import type { Mailer } from './email.ts';
 export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   SL_ENVIRONMENT: string;
@@ -36,6 +37,11 @@ export interface User {
   token: string;
 }
 export type Rpc = (name: string, args: Record<string, unknown>, user?: User) => Promise<any>;
+/** Test seams: an injected mailer (instead of Brevo) and clock. */
+export interface Deps {
+  mailer?: Mailer;
+  clock?: () => number;
+}
 export const usingD1 = (env: Env) => env.SL_BACKEND === 'd1';
 const security = {
   'Cache-Control': 'no-store',
@@ -147,9 +153,9 @@ export function databaseError(message: string, code = '', status = 400): ApiErro
   if (safeMessages.includes(message)) return new ApiError(400, message);
   return new ApiError(status >= 500 ? 503 : 400, 'Unable to complete this request. Refresh and try again.');
 }
-export function database(env: Env, fetcher: Fetcher): Rpc {
+export function database(env: Env, fetcher: Fetcher, clock: () => number = Date.now): Rpc {
   if (usingD1(env)) {
-    const rpc = d1Rpc(env.DB!);
+    const rpc = d1Rpc(env.DB!, clock);
     return async (name, args, user) => {
       try {
         return await rpc(name, args, user && { id: user.id });
@@ -179,13 +185,23 @@ export function database(env: Env, fetcher: Fetcher): Rpc {
     return result.status === 204 ? null : result.json();
   };
 }
-export async function authenticate(request: Request, env: Env, fetcher: Fetcher): Promise<User> {
-  // D1 staging sign-in replaces Supabase Auth in the next step; until then owner APIs stay closed.
-  if (usingD1(env)) throw new ApiError(503, 'Provider sign-in is not available yet.');
+export async function authenticate(
+  request: Request,
+  env: Env,
+  fetcher: Fetcher,
+  clock: () => number = Date.now,
+): Promise<User> {
   const value = request.headers.get('authorization');
   if (!value?.startsWith('Bearer ') || value.length > 10000)
     throw new ApiError(401, 'Sign in required.');
   const token = value.slice(7);
+  if (usingD1(env)) {
+    // D1 sign-in: a confirmed account's unexpired session (only its SHA-256 is stored).
+    const { sessionUser } = await import('./d1/auth.ts');
+    const session = await sessionUser(env.DB!, token, clock());
+    if (!session) throw new ApiError(401, 'Sign in again to continue.');
+    return { id: session.id, token };
+  }
   const result = await fetcher(`${env.SUPABASE_URL}/auth/v1/user`, {
     headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(10000),
@@ -217,6 +233,7 @@ export async function handle(
   request: Request,
   env: Env,
   fetcher: Fetcher = fetch,
+  deps: Deps = {},
 ): Promise<Response> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith('/api/')) {
@@ -244,16 +261,24 @@ export async function handle(
       (request.headers.get('origin') && request.headers.get('origin') !== env.SL_APP_ORIGIN)
     )
       throw new ApiError(403, 'This origin is not allowed.');
-    const rpc = database(env, fetcher);
+    const clock = deps.clock ?? Date.now;
+    const rpc = database(env, fetcher, clock);
+    const owner = () => authenticate(request, env, fetcher, clock);
+    if (url.pathname.startsWith('/api/auth/')) {
+      // D1 sign-in only; Supabase builds sign in with Supabase Auth directly.
+      if (!usingD1(env)) throw new ApiError(404, 'Endpoint unavailable.');
+      const { authRoutes } = await import('./auth.ts');
+      return await authRoutes(request, env, rpc, fetcher, { mailer: deps.mailer, clock });
+    }
     if (url.pathname.startsWith('/api/media/')) {
       const { media } = await import('./media.ts');
-      return await media(request, env, rpc, () => authenticate(request, env, fetcher));
+      return await media(request, env, rpc, owner);
     }
     if (url.pathname.startsWith('/api/profile/')) {
       // Profiles go through the Worker only on D1; the Supabase build reads PostgREST directly.
       if (!usingD1(env)) throw new ApiError(404, 'Endpoint unavailable.');
       if (url.pathname === '/api/profile/workspace' && request.method === 'GET') {
-        const user = await authenticate(request, env, fetcher);
+        const user = await owner();
         return reply(await rpc('sl_profile_workspace', {}, user));
       }
       if (url.pathname === '/api/profile/list' && request.method === 'GET') {
@@ -263,7 +288,7 @@ export async function handle(
       if (request.method !== 'POST') throw new ApiError(405, 'This endpoint requires POST.');
       if (url.pathname === '/api/profile/write') {
         const body = await readJson(request, 140000);
-        const user = await authenticate(request, env, fetcher);
+        const user = await owner();
         return reply(
           await rpc(
             'sl_write_workspace',
@@ -288,13 +313,13 @@ export async function handle(
     if (env.SL_BOOKINGS_ENABLED !== 'true')
       throw new ApiError(503, 'Booking requests are not enabled yet.');
     if (url.pathname === '/api/booking/workspace' && request.method === 'GET') {
-      const user = await authenticate(request, env, fetcher);
+      const user = await owner();
       return reply(await rpc('sl_booking_workspace', {}, user));
     }
     if (request.method !== 'POST') throw new ApiError(405, 'This endpoint requires POST.');
     const body = await readJson(request, url.pathname === '/api/booking/owner' ? 24000 : 10000);
     if (url.pathname === '/api/booking/owner') {
-      const user = await authenticate(request, env, fetcher);
+      const user = await owner();
       if (
         !['settings', 'block', 'removeBlock', 'manual', 'action'].includes(body.action) ||
         !Number.isInteger(body.revision) ||

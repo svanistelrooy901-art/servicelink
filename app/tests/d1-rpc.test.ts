@@ -87,12 +87,12 @@ before(async () => {
 });
 after(() => dispose?.());
 
-test('Worker selects D1, keeps owner APIs closed until D1 sign-in, and serves health', async () => {
+test('Worker selects D1, refuses owner APIs without a D1 session, and serves health', async () => {
   const health = await handle(new Request(ORIGIN + '/api/health'), env);
   assert.equal(health.status, 200);
   const owner = await handle(new Request(ORIGIN + '/api/booking/workspace', { headers: { Authorization: 'Bearer x' } }), env);
-  assert.equal(owner.status, 503);
-  assert.match((await owner.json() as any).error, /sign-in is not available yet/);
+  assert.equal(owner.status, 401);
+  assert.equal((await owner.json() as any).error, 'Sign in again to continue.');
   const missing = await handle(new Request(ORIGIN + '/api/booking/workspace'), { ...env, DB: undefined } as Env);
   assert.equal(missing.status, 503);
 });

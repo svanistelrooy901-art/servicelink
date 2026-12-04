@@ -256,7 +256,7 @@ test('media reads pass only verified owner identity or hashed booking proof to t
     /unavailable/,
   );
 });
-test('D1 profile routes: public read and list without user ids, HTTP guards, closed owner routes, rate limit', async () => {
+test('D1 profile routes: public read and list without user ids, HTTP guards, owner routes need a D1 session, rate limit', async () => {
   const { db, dispose } = await localD1();
   try {
     const d1 = {
@@ -328,13 +328,13 @@ test('D1 profile routes: public read and list without user ids, HTTP guards, clo
     assert.equal((await get('/api/profile/write')).status, 405);
     assert.equal((await post('/api/profile/list', {})).status, 404);
     const closed = await get('/api/profile/workspace', { Authorization: 'Bearer x' });
-    assert.equal(closed.status, 503);
+    assert.equal(closed.status, 401);
     const closedWrite = await post(
       '/api/profile/write',
       { action: 'save', revision: 0, draft: profile },
       { Authorization: 'Bearer x' },
     );
-    assert.equal(closedWrite.status, 503);
+    assert.equal(closedWrite.status, 401);
     assert.equal(await db.prepare('SELECT count(*) AS n FROM sl_workspaces').first<number>('n'), 0);
 
     assert.equal((await get('/api/profile/list', {}, env)).status, 404);
