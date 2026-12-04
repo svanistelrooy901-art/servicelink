@@ -7,10 +7,15 @@ import {
   tokenPattern,
   uuid,
 } from './booking.ts';
+import { d1Rpc, RpcError } from './d1/rpc.ts';
+import type { Mailer } from './email.ts';
 export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   SL_ENVIRONMENT: string;
   SL_APP_ORIGIN: string;
+  /** 'd1' selects Cloudflare D1 (binding DB). Anything else keeps the Supabase path. */
+  SL_BACKEND?: string;
+  DB?: D1Database;
   SL_PROJECT_REF: string;
   SUPABASE_URL: string;
   SUPABASE_PUBLISHABLE_KEY: string;
@@ -21,9 +26,23 @@ export interface Env {
   SL_MEDIA_ENABLED?: string;
   MEDIA?: R2Bucket;
   IMAGES?: ImagesBinding;
+  /** Brevo transactional email for D1 sign-in. Without all three, only email-sending routes return 503. */
+  BREVO_API_KEY?: string;
+  BREVO_SENDER_EMAIL?: string;
+  BREVO_SENDER_NAME?: string;
 }
 export type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-export type Rpc = (name: string, args: Record<string, unknown>, token?: string) => Promise<any>;
+export interface User {
+  id: string;
+  token: string;
+}
+export type Rpc = (name: string, args: Record<string, unknown>, user?: User) => Promise<any>;
+/** Test seams: an injected mailer (instead of Brevo) and clock. */
+export interface Deps {
+  mailer?: Mailer;
+  clock?: () => number;
+}
+export const usingD1 = (env: Env) => env.SL_BACKEND === 'd1';
 const security = {
   'Cache-Control': 'no-store',
   'Referrer-Policy': 'no-referrer',
@@ -72,23 +91,83 @@ export async function readJson(request: Request, limit = 220000) {
   }
 }
 export function configured(env: Env) {
-  if (
-    env.SL_ENVIRONMENT !== 'staging' ||
-    !env.SL_APP_ORIGIN ||
-    !env.SL_PROJECT_REF ||
-    !/^[a-z0-9]{20}$/.test(env.SL_PROJECT_REF) ||
-    env.SUPABASE_URL !== `https://${env.SL_PROJECT_REF}.supabase.co` ||
-    !env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_') ||
-    !env.SUPABASE_SECRET_KEY ||
-    !env.SL_TOKEN_SECRET ||
-    env.SL_TOKEN_SECRET.length < 32 ||
-    !env.SL_RATE_SECRET ||
-    env.SL_RATE_SECRET.length < 32
-  )
-    throw new ApiError(503, 'Service Link staging is not configured.');
+  const shared =
+    env.SL_ENVIRONMENT === 'staging' &&
+    !!env.SL_APP_ORIGIN &&
+    !!env.SL_TOKEN_SECRET &&
+    env.SL_TOKEN_SECRET.length >= 32 &&
+    !!env.SL_RATE_SECRET &&
+    env.SL_RATE_SECRET.length >= 32;
+  const backend = usingD1(env)
+    ? !!env.DB
+    : !!env.SL_PROJECT_REF &&
+      /^[a-z0-9]{20}$/.test(env.SL_PROJECT_REF) &&
+      env.SUPABASE_URL === `https://${env.SL_PROJECT_REF}.supabase.co` &&
+      !!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_') &&
+      !!env.SUPABASE_SECRET_KEY;
+  if (!shared || !backend) throw new ApiError(503, 'Service Link staging is not configured.');
 }
-export function database(env: Env, fetcher: Fetcher): Rpc {
-  return async (name, args, token) => {
+const safeMessages = [
+  'Outside working hours or notice.',
+  'Outside service coverage.',
+  'Booking mode changed.',
+  'Session duration changed.',
+  'Invalid availability or payment settings.',
+  'Media quota reached.',
+  'Invalid acceptance or payment deadline.',
+  'The deposit must be between RM0 and the total price.',
+  'Enter the agreed scope (up to 600 characters).',
+  'Set the final event times on the requested date, for up to 24 hours.',
+  'Choose an event date that fits the provider’s minimum notice.',
+  'Enter a venue and a valid preferred time, if known.',
+  'Payment instructions are required.',
+  'Booking is not in an active payment window.',
+  'Reservation is no longer active.',
+  'No active payment window. Contact the provider if already paid.',
+  'Contact the provider to cancel this booking.',
+  'Only pending requests can be declined.',
+  'Booking is already closed.',
+  'Complete a confirmed booking after it ends.',
+  'Booking requests are not enabled.',
+  'Sign in before editing a profile.',
+  'Invalid workspace action.',
+  'A profile draft is required.',
+  'Complete the required public profile fields.',
+  'Publication must match your draft.',
+  'Use your own uploaded Service Link images.',
+  'Use your own uploaded gallery pictures.',
+  'Use up to 6 projects and 24 portfolio pictures.',
+];
+/** Profile conflicts keep their own wording; the bookings conflict text below would mislead. */
+const profileConflicts = [
+  'This profile changed in another tab. Reload before saving.',
+  'That profile link is already taken. Choose another.',
+];
+/** Map a database failure to a user-safe API error (shared by Supabase and D1). */
+export function databaseError(message: string, code = '', status = 400): ApiError {
+  if (profileConflicts.includes(message)) return new ApiError(409, message);
+  if (/changed in another tab|Request key already used/.test(message))
+    return new ApiError(409, 'Bookings changed or this request was already used. Refresh before trying again.');
+  if (code === '23P01' || /Time unavailable|conflicting key/.test(message))
+    return new ApiError(409, 'This time is already reserved. Choose another time.');
+  if (safeMessages.includes(message)) return new ApiError(400, message);
+  return new ApiError(status >= 500 ? 503 : 400, 'Unable to complete this request. Refresh and try again.');
+}
+export function database(env: Env, fetcher: Fetcher, clock: () => number = Date.now): Rpc {
+  if (usingD1(env)) {
+    const rpc = d1Rpc(env.DB!, clock);
+    return async (name, args, user) => {
+      try {
+        return await rpc(name, args, user && { id: user.id });
+      } catch (error) {
+        if (error instanceof ApiError) throw error;
+        if (error instanceof RpcError) throw databaseError(error.message);
+        throw databaseError('', '', 500);
+      }
+    };
+  }
+  return async (name, args, user) => {
+    const token = user?.token;
     const result = await fetcher(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: {
@@ -101,51 +180,28 @@ export function database(env: Env, fetcher: Fetcher): Rpc {
     });
     if (!result.ok) {
       const error = (await result.json().catch(() => ({}))) as { message?: string; code?: string };
-      const message = error.message ?? '';
-      if (/changed in another tab|Request key already used/.test(message))
-        throw new ApiError(
-          409,
-          'Bookings changed or this request was already used. Refresh before trying again.',
-        );
-      if (error.code === '23P01' || /Time unavailable|conflicting key/.test(message))
-        throw new ApiError(409, 'This time is already reserved. Choose another time.');
-      const safe = [
-        'Outside working hours or notice.',
-        'Outside service coverage.',
-        'Booking mode changed.',
-        'Session duration changed.',
-        'Invalid availability or payment settings.',
-        'Media quota reached.',
-        'Invalid acceptance or payment deadline.',
-        'The deposit must be between RM0 and the total price.',
-        'Enter the agreed scope (up to 600 characters).',
-        'Set the final event times on the requested date, for up to 24 hours.',
-        'Choose an event date that fits the provider’s minimum notice.',
-        'Enter a venue and a valid preferred time, if known.',
-        'Payment instructions are required.',
-        'Booking is not in an active payment window.',
-        'Reservation is no longer active.',
-        'No active payment window. Contact the provider if already paid.',
-        'Contact the provider to cancel this booking.',
-        'Only pending requests can be declined.',
-        'Booking is already closed.',
-        'Complete a confirmed booking after it ends.',
-        'Booking requests are not enabled.',
-      ];
-      if (safe.includes(message)) throw new ApiError(400, message);
-      throw new ApiError(
-        result.status >= 500 ? 503 : 400,
-        'Unable to complete this request. Refresh and try again.',
-      );
+      throw databaseError(error.message ?? '', error.code, result.status);
     }
     return result.status === 204 ? null : result.json();
   };
 }
-export async function authenticate(request: Request, env: Env, fetcher: Fetcher) {
+export async function authenticate(
+  request: Request,
+  env: Env,
+  fetcher: Fetcher,
+  clock: () => number = Date.now,
+): Promise<User> {
   const value = request.headers.get('authorization');
   if (!value?.startsWith('Bearer ') || value.length > 10000)
     throw new ApiError(401, 'Sign in required.');
   const token = value.slice(7);
+  if (usingD1(env)) {
+    // D1 sign-in: a confirmed account's unexpired session (only its SHA-256 is stored).
+    const { sessionUser } = await import('./d1/auth.ts');
+    const session = await sessionUser(env.DB!, token, clock());
+    if (!session) throw new ApiError(401, 'Sign in again to continue.');
+    return { id: session.id, token };
+  }
   const result = await fetcher(`${env.SUPABASE_URL}/auth/v1/user`, {
     headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(10000),
@@ -177,6 +233,7 @@ export async function handle(
   request: Request,
   env: Env,
   fetcher: Fetcher = fetch,
+  deps: Deps = {},
 ): Promise<Response> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith('/api/')) {
@@ -204,21 +261,65 @@ export async function handle(
       (request.headers.get('origin') && request.headers.get('origin') !== env.SL_APP_ORIGIN)
     )
       throw new ApiError(403, 'This origin is not allowed.');
-    const rpc = database(env, fetcher);
+    const clock = deps.clock ?? Date.now;
+    const rpc = database(env, fetcher, clock);
+    const owner = () => authenticate(request, env, fetcher, clock);
+    if (url.pathname.startsWith('/api/auth/')) {
+      // D1 sign-in only; Supabase builds sign in with Supabase Auth directly.
+      if (!usingD1(env)) throw new ApiError(404, 'Endpoint unavailable.');
+      const { authRoutes } = await import('./auth.ts');
+      return await authRoutes(request, env, rpc, fetcher, { mailer: deps.mailer, clock });
+    }
     if (url.pathname.startsWith('/api/media/')) {
       const { media } = await import('./media.ts');
-      return await media(request, env, rpc, () => authenticate(request, env, fetcher));
+      return await media(request, env, rpc, owner);
+    }
+    if (url.pathname.startsWith('/api/profile/')) {
+      // Profiles go through the Worker only on D1; the Supabase build reads PostgREST directly.
+      if (!usingD1(env)) throw new ApiError(404, 'Endpoint unavailable.');
+      if (url.pathname === '/api/profile/workspace' && request.method === 'GET') {
+        const user = await owner();
+        return reply(await rpc('sl_profile_workspace', {}, user));
+      }
+      if (url.pathname === '/api/profile/list' && request.method === 'GET') {
+        await limit(request, env, rpc, 'profiles', 60, 60);
+        return reply(await rpc('sl_public_profiles', {}));
+      }
+      if (request.method !== 'POST') throw new ApiError(405, 'This endpoint requires POST.');
+      if (url.pathname === '/api/profile/write') {
+        const body = await readJson(request, 140000);
+        const user = await owner();
+        return reply(
+          await rpc(
+            'sl_write_workspace',
+            {
+              p_draft: body.draft ?? null,
+              p_snapshot: body.snapshot ?? null,
+              p_revision: body.revision,
+              p_action: body.action,
+            },
+            user,
+          ),
+        );
+      }
+      if (url.pathname === '/api/profile/public') {
+        const body = await readJson(request, 10000);
+        await limit(request, env, rpc, 'profile', 120, 60);
+        if (typeof body.slug !== 'string' || !/^[a-z0-9-]{3,60}$/.test(body.slug)) return reply(null);
+        return reply(await rpc('sl_public_profile', { p_slug: body.slug }));
+      }
+      throw new ApiError(404, 'Endpoint unavailable.');
     }
     if (env.SL_BOOKINGS_ENABLED !== 'true')
       throw new ApiError(503, 'Booking requests are not enabled yet.');
     if (url.pathname === '/api/booking/workspace' && request.method === 'GET') {
-      const user = await authenticate(request, env, fetcher);
-      return reply(await rpc('sl_booking_workspace', {}, user.token));
+      const user = await owner();
+      return reply(await rpc('sl_booking_workspace', {}, user));
     }
     if (request.method !== 'POST') throw new ApiError(405, 'This endpoint requires POST.');
     const body = await readJson(request, url.pathname === '/api/booking/owner' ? 24000 : 10000);
     if (url.pathname === '/api/booking/owner') {
-      const user = await authenticate(request, env, fetcher);
+      const user = await owner();
       if (
         !['settings', 'block', 'removeBlock', 'manual', 'action'].includes(body.action) ||
         !Number.isInteger(body.revision) ||
@@ -249,7 +350,7 @@ export async function handle(
         await rpc(
           'sl_booking_write',
           { p_action: body.action, p_payload: payload, p_revision: body.revision },
-          user.token,
+          user,
         ),
       );
     }
