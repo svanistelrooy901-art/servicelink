@@ -26,7 +26,9 @@
     "test:d1-reset-failure-browser": "node --experimental-strip-types tests/d1-reset-failure-browser.mjs",
     "test:supabase-set-password-browser": "node tests/supabase-set-password-browser.mjs",
     "staging:check": "node scripts/staging.mjs",
-    "build:staging": "node scripts/staging.mjs --build"
+    "build:staging": "node scripts/staging.mjs --build",
+    "build:staging-d1": "node scripts/build-staging-d1.mjs",
+    "staging-d1:check": "wrangler deploy --config wrangler.staging-d1.jsonc --dry-run --outdir .wrangler/staging-d1-bundle"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.116.0",

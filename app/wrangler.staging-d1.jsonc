@@ -1,0 +1,34 @@
+// D1 staging Worker. Deployed only by .github/workflows/sl-staging-deploy.yml.
+// No account id, origin, sender or secrets here: the workflow passes SL_APP_ORIGIN and the
+// Brevo sender as --var and puts secrets through stdin. Media stays off until R2/Images are reviewed.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "servicelink-staging",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-25",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "./dist-staging",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/booking/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "servicelink-staging",
+      "database_id": "d35cdae3-d1f6-47ee-bde6-15dfde6300c5",
+      "migrations_dir": "../d1/migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "servicelink-staging-media" }],
+  "images": { "binding": "IMAGES" },
+  "vars": {
+    "SL_ENVIRONMENT": "staging",
+    "SL_BACKEND": "d1",
+    "SL_BOOKINGS_ENABLED": "false",
+    "SL_MEDIA_ENABLED": "false",
+  },
+}
