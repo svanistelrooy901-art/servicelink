@@ -57,7 +57,9 @@ jobs:
           BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
           BREVO_SENDER_NAME: ${{ vars.BREVO_SENDER_NAME }}
         run: |
-          # Deploy output lists var values and this repository's logs are public.
+          # The sender email/name are repo variables, not secrets: they are a public From address and
+          # already appear in this step's env header in the (public) log. Masking only keeps later
+          # wrangler output tidy; it hides nothing that matters.
           if [ -n "$BREVO_SENDER_EMAIL" ]; then echo "::add-mask::$BREVO_SENDER_EMAIL"; fi
           missing=0
           for name in BREVO_API_KEY BREVO_SENDER_EMAIL BREVO_SENDER_NAME; do
@@ -129,7 +131,8 @@ jobs:
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
         run: |
           # Names only: wrangler secret list prints a JSON array of {name, type}, never values.
-          listing=$(npx wrangler secret list --config wrangler.staging-d1.jsonc)
+          # Stop explicitly if the list fails, so a failed lookup can never rotate existing secrets.
+          listing=$(npx wrangler secret list --config wrangler.staging-d1.jsonc) || exit 1
           names=$(printf '%s' "$listing" | node -e '
             let s = "";
             process.stdin.on("data", (d) => (s += d)).on("end", () => {
@@ -151,7 +154,7 @@ jobs:
         run: |
           health="$RUNNER_TEMP/health.json"
           code=000
-          for attempt in $(seq 1 12); do
+          for _ in $(seq 1 12); do
             code=$(curl -s -o "$health" -w '%{http_code}' --max-time 15 "$SL_ORIGIN/api/health" || true)
             if [ "$code" = 200 ]; then break; fi
             sleep 5
@@ -161,7 +164,12 @@ jobs:
             echo "::error::/api/health did not report staging with bookings and media off."
             exit 1
           fi
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$SL_ORIGIN/api/profile/workspace")
+          code=000
+          for _ in $(seq 1 6); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$SL_ORIGIN/api/profile/workspace" || true)
+            if [ "$code" = 401 ]; then break; fi
+            sleep 5
+          done
           if [ "$code" != 401 ]; then echo "::error::/api/profile/workspace without sign-in returned $code, expected 401."; exit 1; fi
           headers=$(curl -s -D - -o /dev/null --max-time 15 "$SL_ORIGIN/")
           if ! head -n 1 <<< "$headers" | grep -q ' 200'; then echo "::error::/ did not return 200."; exit 1; fi
