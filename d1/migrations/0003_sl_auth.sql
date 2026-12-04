@@ -3,9 +3,9 @@
 --   * Passwords are stored only as PBKDF2 hashes (worker/password.ts).
 --   * Email tokens and session tokens are stored only as SHA-256 hex of the raw token;
 --     the raw token lives in the email link or the browser, never in the database.
---   * A new account has no password until its email is confirmed: each signup keeps its
---     password hash on its own verify token row (pending_hash), so confirming one link
---     sets only the password chosen in that signup.
+--   * Signup stores no password. Confirming the email marks it verified and signs in;
+--     the account has no password (password_hash NULL, login refused) until its owner
+--     sets one on that fresh session.
 
 CREATE TABLE sl_users (
   id TEXT PRIMARY KEY,
@@ -20,10 +20,8 @@ CREATE TABLE sl_auth_tokens (
   token_hash TEXT PRIMARY KEY CHECK (length(token_hash) = 64),
   user_id TEXT NOT NULL REFERENCES sl_users(id) ON DELETE CASCADE,
   purpose TEXT NOT NULL CHECK (purpose IN ('verify', 'reset')),
-  pending_hash TEXT,
   expires_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL,
-  CHECK ((purpose = 'verify') = (pending_hash IS NOT NULL))
+  created_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX sl_auth_tokens_user ON sl_auth_tokens(user_id);
 CREATE INDEX sl_auth_tokens_expiry ON sl_auth_tokens(expires_at);

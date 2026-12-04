@@ -35,15 +35,14 @@ test('normalizeEmail trims, lower-cases and refuses non-addresses', () => {
   for (const bad of ['', 'no-at', 'a@b', 'a b@c.de', 7, null, `${'a'.repeat(250)}@x.my`]) assert.equal(normalizeEmail(bad), null);
 });
 
-test('signup → verify sets the password, confirms the email and signs in with a uuid owner id', async () => {
+test('signup → verify confirms the email and signs in with a uuid owner id, but sets no password', async () => {
   const e = email();
-  const token = await signup(db, e, 'first-password', T0);
+  const token = await signup(db, e, T0);
   assert.match(token!, /^[0-9a-f]{64}$/);
   const row = await db.prepare('SELECT * FROM sl_users WHERE email = ?1').bind(e).first<any>();
   assert.ok(uuid.test(row.id));
-  assert.equal(row.password_hash, null, 'no password until the email is confirmed');
+  assert.equal(row.password_hash, null, 'signup stores no password');
   assert.equal(row.email_verified_at, null);
-  assert.equal(await login(db, e, 'first-password', T0), null, 'login refused before verify');
   const stored = await db.prepare('SELECT token_hash FROM sl_auth_tokens WHERE user_id = ?1').bind(row.id).first<string>('token_hash');
   assert.notEqual(stored, token, 'only the hash is stored');
 
@@ -53,37 +52,85 @@ test('signup → verify sets the password, confirms the email and signs in with 
   assert.equal(grant.expiresAt, new Date(T0 + MINUTE + 30 * DAY).toISOString());
   const me = await sessionUser(db, grant.token, T0 + 2 * MINUTE);
   assert.equal(me?.id, row.id);
-  assert.ok(await login(db, e, 'first-password', T0 + 3 * MINUTE));
+  const after = await db.prepare('SELECT password_hash, email_verified_at FROM sl_users WHERE id = ?1').bind(row.id).first<any>();
+  assert.equal(after.password_hash, null, 'confirming sets no password');
+  assert.equal(after.email_verified_at, T0 + MINUTE);
+  assert.equal(await startReset(db, e, T0 + 2 * MINUTE), null, 'no reset link for an account without a password');
   assert.equal(await verifyEmail(db, token, T0 + 3 * MINUTE), null, 'single use');
+});
+
+test('after verify, login fails until a password is set on the fresh verify session; then login works', async () => {
+  const e = email();
+  const grant = (await verifyEmail(db, await signup(db, e, T0), T0 + MINUTE))!;
+  for (const guess of ['', 'any-password', 'null']) assert.equal(await login(db, e, guess, T0 + 2 * MINUTE), null);
+  const id = grant.user.id;
+  const raw = 'b'.repeat(64);
+  const { sha256 } = await import('../worker/booking.ts');
+  await db.prepare('INSERT INTO sl_sessions VALUES (?1, ?2, ?3, ?4)').bind(await sha256(raw), id, T0, T0 + DAY).run();
+  const me = (await sessionUser(db, grant.token, T0 + 15 * MINUTE + MINUTE))!;
+  await changePassword(db, me, 'first-real-password', T0 + 15 * MINUTE + MINUTE);
+  assert.ok(await sessionUser(db, grant.token, T0 + 17 * MINUTE), 'current session kept');
+  assert.equal(await sessionUser(db, raw, T0 + 17 * MINUTE), null, 'other sessions revoked');
+  assert.ok(await login(db, e, 'first-real-password', T0 + 17 * MINUTE));
+});
+
+test('a verify session older than 15 minutes cannot set the first password', async () => {
+  const e = email();
+  const grant = (await verifyEmail(db, await signup(db, e, T0), T0))!;
+  const stale = (await sessionUser(db, grant.token, T0 + 15 * MINUTE + 1))!;
+  await assert.rejects(changePassword(db, stale, 'too-late-password', T0 + 15 * MINUTE + 1), { message: 'Sign in again to continue.' });
+  assert.equal(await db.prepare('SELECT password_hash FROM sl_users WHERE email = ?1').bind(e).first('password_hash'), null);
+  assert.equal(await login(db, e, 'too-late-password', T0 + 16 * MINUTE), null);
 });
 
 test('a confirmed address gets no new signup token and keeps its password', async () => {
   const e = email();
   await seedUser(db, e, 'kept-password');
-  assert.equal(await signup(db, e, 'attacker-password', T0), null);
+  assert.equal(await signup(db, e, T0), null);
   assert.equal(await login(db, e, 'attacker-password', T0), null);
   assert.ok(await login(db, e, 'kept-password', T0));
 });
 
-test('each signup token sets only its own password; confirming one voids the others', async () => {
+// Pre-account takeover: an attacker signs up with the victim's address and chooses a
+// password. Whichever order the signups happen in and whichever link the victim clicks,
+// the attacker's password never works on the victim's confirmed account.
+for (const order of ['attacker first', 'victim first'] as const)
+  for (const clicked of ['attacker', 'victim'] as const)
+    test(`takeover: ${order}, victim clicks the ${clicked}'s link — the attacker's password never works`, async () => {
+      const e = email();
+      const tokens: Record<string, string | null> = {};
+      const sequence = order === 'attacker first' ? ['attacker', 'victim'] : ['victim', 'attacker'];
+      for (const [i, who] of sequence.entries()) tokens[who] = await signup(db, e, T0 + i * MINUTE);
+      assert.ok(tokens.attacker && tokens.victim && tokens.attacker !== tokens.victim);
+      const grant = (await verifyEmail(db, tokens[clicked], T0 + 2 * MINUTE))!;
+      assert.ok(grant);
+      for (const guess of ['attacker-password', 'victim-password'])
+        assert.equal(await login(db, e, guess, T0 + 3 * MINUTE), null, 'no password exists after confirm');
+      const other = clicked === 'attacker' ? tokens.victim : tokens.attacker;
+      assert.equal(await verifyEmail(db, other, T0 + 3 * MINUTE), null, 'the other signup link no longer works');
+      await changePassword(db, (await sessionUser(db, grant.token, T0 + 4 * MINUTE))!, 'victim-password', T0 + 4 * MINUTE);
+      assert.equal(await login(db, e, 'attacker-password', T0 + 5 * MINUTE), null);
+      assert.ok(await login(db, e, 'victim-password', T0 + 5 * MINUTE));
+      assert.equal(await signup(db, e, T0 + 6 * MINUTE), null, 'a later signup issues nothing for the confirmed address');
+    });
+
+test('confirming clears a password hash an unconfirmed account somehow holds', async () => {
   const e = email();
-  const first = await signup(db, e, 'password-one', T0);
-  const second = await signup(db, e, 'password-two', T0 + MINUTE);
-  assert.ok(first && second && first !== second);
-  assert.equal(await db.prepare('SELECT count(*) AS n FROM sl_users WHERE email = ?1').bind(e).first<number>('n'), 1);
-  assert.ok(await verifyEmail(db, second, T0 + 2 * MINUTE));
-  assert.ok(await login(db, e, 'password-two', T0 + 3 * MINUTE));
-  assert.equal(await login(db, e, 'password-one', T0 + 3 * MINUTE), null);
-  assert.equal(await verifyEmail(db, first, T0 + 4 * MINUTE), null, 'the other signup link no longer works');
-  assert.ok(await login(db, e, 'password-two', T0 + 5 * MINUTE));
+  const { hashPassword } = await import('../worker/password.ts');
+  await db
+    .prepare('INSERT INTO sl_users(id, email, password_hash, created_at) VALUES (?1, ?2, ?3, ?4)')
+    .bind(crypto.randomUUID(), e, await hashPassword('planted-password'), T0)
+    .run();
+  assert.ok(await verifyEmail(db, await signup(db, e, T0), T0));
+  assert.equal(await login(db, e, 'planted-password', T0), null);
 });
 
 test('verify tokens expire after 24 hours; malformed tokens are refused', async () => {
   const e = email();
-  const token = await signup(db, e, 'expiring-pass', T0);
+  const token = await signup(db, e, T0);
   assert.equal(await verifyEmail(db, token, T0 + DAY + 1), null);
   for (const bad of [undefined, '', 'x'.repeat(64), token!.toUpperCase(), 42]) assert.equal(await verifyEmail(db, bad, T0), null);
-  const fresh = await signup(db, e, 'expiring-pass', T0 + DAY);
+  const fresh = await signup(db, e, T0 + DAY);
   assert.ok(await verifyEmail(db, fresh, T0 + 2 * DAY - 1));
 });
 
@@ -95,7 +142,7 @@ test('wrong password, unknown email and wrong purpose tokens are refused', async
   const reset = await startReset(db, e, T0);
   assert.equal(await verifyEmail(db, reset, T0), null, 'a reset token cannot confirm signup');
   assert.ok(await recover(db, reset, T0), 'and it was not consumed by the wrong-purpose attempt');
-  const signupToken = await signup(db, email(), 'another-pass', T0);
+  const signupToken = await signup(db, email(), T0);
   assert.equal(await recover(db, signupToken, T0), null, 'a signup token cannot recover');
   assert.ok(id);
 });
@@ -104,7 +151,7 @@ test('reset: only confirmed accounts, 1 hour, single use; password change revoke
   const e = email();
   await seedUser(db, e, 'old-password');
   const unconfirmed = email();
-  await signup(db, unconfirmed, 'unconfirmed-pw', T0);
+  await signup(db, unconfirmed, T0);
   assert.equal(await startReset(db, unconfirmed, T0), null);
   assert.equal(await startReset(db, 'missing@example.invalid', T0), null);
 
@@ -170,7 +217,7 @@ test('sessions expire after 30 days, logout revokes, and cleanup removes expired
 
 test('an unconfirmed account cannot use a session row', async () => {
   const e = email();
-  await signup(db, e, 'pending-pass', T0);
+  await signup(db, e, T0);
   const id = await db.prepare('SELECT id FROM sl_users WHERE email = ?1').bind(e).first<string>('id');
   const raw = 'a'.repeat(64);
   const { sha256 } = await import('../worker/booking.ts');

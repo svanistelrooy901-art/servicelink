@@ -55,10 +55,10 @@ async function grant(db: D1Database, userId: string, now: number, extra: D1Prepa
 
 /**
  * Signup. Returns a raw verify token to email, or null when nothing should be sent
- * (the address is already confirmed). The password hash waits on the token row.
+ * (the address is already confirmed). No password is kept from signup: confirming the
+ * email only proves the address, and the owner then sets a password on the fresh session.
  */
-export async function signup(db: D1Database, email: string, password: string, now: number): Promise<string | null> {
-  const pending = await hashPassword(password);
+export async function signup(db: D1Database, email: string, now: number): Promise<string | null> {
   const token = newToken();
   const [, issued] = await db.batch([
     db
@@ -66,11 +66,11 @@ export async function signup(db: D1Database, email: string, password: string, no
       .bind(crypto.randomUUID(), email, now),
     db
       .prepare(
-        `INSERT INTO sl_auth_tokens(token_hash, user_id, purpose, pending_hash, expires_at, created_at)
-         SELECT ?1, id, 'verify', ?2, ?3, ?4 FROM sl_users WHERE email = ?5 AND email_verified_at IS NULL
+        `INSERT INTO sl_auth_tokens(token_hash, user_id, purpose, expires_at, created_at)
+         SELECT ?1, id, 'verify', ?2, ?3 FROM sl_users WHERE email = ?4 AND email_verified_at IS NULL
          RETURNING user_id`,
       )
-      .bind(await sha256(token), pending, now + VERIFY_TTL, now, email),
+      .bind(await sha256(token), now + VERIFY_TTL, now, email),
   ]);
   return issued.results.length ? token : null;
 }
@@ -79,22 +79,29 @@ export async function signup(db: D1Database, email: string, password: string, no
 async function consume(db: D1Database, token: unknown, purpose: 'verify' | 'reset', now: number) {
   if (typeof token !== 'string' || !tokenPattern.test(token)) return null;
   const row = await db
-    .prepare('DELETE FROM sl_auth_tokens WHERE token_hash = ?1 AND purpose = ?2 RETURNING user_id, pending_hash, expires_at')
+    .prepare('DELETE FROM sl_auth_tokens WHERE token_hash = ?1 AND purpose = ?2 RETURNING user_id, expires_at')
     .bind(await sha256(token), purpose)
     .first<Row>();
   return row && row.expires_at > now ? row : null;
 }
 
-/** Confirm the email from a signup link: sets that signup's password and signs in. */
+/**
+ * Confirm the email from a signup link and sign in. Sets no password: the account has
+ * none until its owner sets one on this fresh session, and any hash an unconfirmed
+ * account somehow holds is cleared so it cannot be used.
+ */
 export async function verifyEmail(db: D1Database, token: unknown, now: number): Promise<SessionGrant | null> {
   const row = await consume(db, token, 'verify', now);
   if (!row) return null;
   return grant(db, row.user_id, now, [
     db
       .prepare(
-        'UPDATE sl_users SET email_verified_at = coalesce(email_verified_at, ?2), password_hash = ?3, password_changed_at = ?2 WHERE id = ?1',
+        `UPDATE sl_users SET
+           password_hash = CASE WHEN email_verified_at IS NULL THEN NULL ELSE password_hash END,
+           email_verified_at = coalesce(email_verified_at, ?2)
+         WHERE id = ?1`,
       )
-      .bind(row.user_id, now, row.pending_hash),
+      .bind(row.user_id, now),
     db.prepare("DELETE FROM sl_auth_tokens WHERE user_id = ?1 AND purpose = 'verify'").bind(row.user_id),
   ]);
 }
@@ -115,8 +122,8 @@ export async function startReset(db: D1Database, email: string, now: number): Pr
   const token = newToken();
   const issued = await db
     .prepare(
-      `INSERT INTO sl_auth_tokens(token_hash, user_id, purpose, pending_hash, expires_at, created_at)
-       SELECT ?1, id, 'reset', NULL, ?2, ?3 FROM sl_users
+      `INSERT INTO sl_auth_tokens(token_hash, user_id, purpose, expires_at, created_at)
+       SELECT ?1, id, 'reset', ?2, ?3 FROM sl_users
        WHERE email = ?4 AND email_verified_at IS NOT NULL AND password_hash IS NOT NULL
        RETURNING user_id`,
     )
@@ -148,7 +155,7 @@ export async function sessionUser(db: D1Database, token: unknown, now: number): 
 export class PasswordChangeError extends Error {}
 
 /**
- * Set a new password from a fresh session. Keeps the current session, signs out every
+ * Set a new (or first, after email confirmation) password from a fresh session. Keeps the current session, signs out every
  * other session and voids outstanding reset links, all in one batch.
  */
 export async function changePassword(db: D1Database, session: SessionUser, password: string, now: number) {

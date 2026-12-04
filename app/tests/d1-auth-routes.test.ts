@@ -114,7 +114,9 @@ test('signup → emailed link → verify → session works on profile and bookin
   assert.equal(await db.prepare('SELECT user_id FROM sl_workspaces WHERE user_id = ?1').bind(verified.body.user.id).first('user_id'), verified.body.user.id);
 
   assert.equal((await c.post('/api/auth/verify', { token })).status, 400, 'verify token is single use');
-  assert.equal((await c.post('/api/auth/login', { email: e, password: 'route-pass-1' })).status, 200);
+  assert.equal((await c.post('/api/auth/login', { email: e, password: 'route-pass-1' })).status, 401, 'the signup password is not kept');
+  assert.equal((await c.post('/api/auth/password', { password: 'route-pass-2' }, session)).status, 200, 'first password on the fresh verify session');
+  assert.equal((await c.post('/api/auth/login', { email: e, password: 'route-pass-2' })).status, 200);
 });
 
 test('signup and forgot reply identically for new, unconfirmed and confirmed emails; mail only when it should', async () => {
@@ -159,18 +161,22 @@ test('signup and forgot reply identically for new, unconfirmed and confirmed ema
   assert.equal(replies[0], forgot[0]);
 });
 
-test('a second signup token sets only its own password', async () => {
+test('takeover: an attacker signup never leaves a password the attacker knows on the confirmed account', async () => {
   const inbox = new Inbox();
   const e = email();
-  await client({ inbox }).post('/api/auth/signup', { email: e, password: 'first-attempt' });
+  await client({ inbox }).post('/api/auth/signup', { email: e, password: 'attacker-pass' });
   const first = new URL(inbox.link()).searchParams.get('token_hash');
-  await client({ inbox }).post('/api/auth/signup', { email: e, password: 'second-attempt' });
+  await client({ inbox }).post('/api/auth/signup', { email: e, password: 'victim-pass' });
   const second = new URL(inbox.link()).searchParams.get('token_hash');
   const c = client();
-  assert.equal((await c.post('/api/auth/verify', { token: first })).status, 200);
-  assert.equal((await c.post('/api/auth/login', { email: e, password: 'first-attempt' })).status, 200);
-  assert.equal((await c.post('/api/auth/login', { email: e, password: 'second-attempt' })).status, 401);
+  const verified = await json(await c.post('/api/auth/verify', { token: first }));
+  assert.equal(verified.status, 200);
+  assert.equal((await c.post('/api/auth/login', { email: e, password: 'attacker-pass' })).status, 401);
+  assert.equal((await c.post('/api/auth/login', { email: e, password: 'victim-pass' })).status, 401);
   assert.equal((await c.post('/api/auth/verify', { token: second })).status, 400);
+  assert.equal((await c.post('/api/auth/password', { password: 'victim-new-pass' }, verified.body.token)).status, 200);
+  assert.equal((await c.post('/api/auth/login', { email: e, password: 'attacker-pass' })).status, 401);
+  assert.equal((await c.post('/api/auth/login', { email: e, password: 'victim-new-pass' })).status, 200);
 });
 
 test('wrong password gives 401 invalid_credentials; bad input is refused', async () => {
