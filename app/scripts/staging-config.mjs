@@ -48,7 +48,11 @@ const secretLikeName = (name) => /SECRET|TOKEN/.test(name) || name === 'BREVO_AP
 export function validateD1Staging(browser, config, origin) {
   const errors = [];
   const vars = config?.vars ?? {};
-  const allowed = new Set(['VITE_DATA_BACKEND', 'VITE_SL_BOOKINGS_ENABLED', 'VITE_SL_MEDIA_ENABLED']);
+  const allowed = new Set([
+    'VITE_DATA_BACKEND',
+    'VITE_SL_BOOKINGS_ENABLED',
+    'VITE_SL_MEDIA_ENABLED',
+  ]);
   for (const [key, raw] of Object.entries(browser)) {
     if (!key.startsWith('VITE_')) continue;
     const value = typeof raw === 'string' ? raw : '';
@@ -73,7 +77,10 @@ export function validateD1Staging(browser, config, origin) {
     if (secretLikeName(name)) errors.push(`${name}: secrets belong in Worker secrets, not vars.`);
   if (
     vars.SL_MEDIA_ENABLED === 'true' &&
-    !(config?.r2_buckets?.some((b) => b?.binding === 'MEDIA') && config?.images?.binding === 'IMAGES')
+    !(
+      config?.r2_buckets?.some((b) => b?.binding === 'MEDIA') &&
+      config?.images?.binding === 'IMAGES'
+    )
   )
     errors.push('SL_MEDIA_ENABLED: true requires the MEDIA (R2) and IMAGES bindings.');
   const appOrigin = origin ?? vars.SL_APP_ORIGIN;
