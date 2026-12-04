@@ -25,6 +25,10 @@ export interface Env {
   SL_MEDIA_ENABLED?: string;
   MEDIA?: R2Bucket;
   IMAGES?: ImagesBinding;
+  /** Brevo transactional email for D1 sign-in. Without all three, only email-sending routes return 503. */
+  BREVO_API_KEY?: string;
+  BREVO_SENDER_EMAIL?: string;
+  BREVO_SENDER_NAME?: string;
 }
 export type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 export interface User {
