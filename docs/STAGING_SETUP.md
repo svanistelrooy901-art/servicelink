@@ -52,7 +52,7 @@ The reference is the exact 20-character project ref. URL and ref must match. The
 
 ## 3. Worker configuration and secrets
 
-`app/wrangler.jsonc` targets only `servicelink-staging`. API and private booking routes run the Worker first. `workers_dev`, preview URLs, observability and both feature gates are disabled. No deployment workflow exists.
+`app/wrangler.jsonc` targets only `servicelink-staging`. API and private booking routes run the Worker first. `workers_dev`, preview URLs, observability and both feature gates are disabled. It is not the deployed config: the hosted `servicelink-staging` Worker now runs the D1 backend from `app/wrangler.staging-d1.jsonc` through a manual GitHub workflow (see [D1 staging deploy](#d1-staging-deploy)).
 
 For local cloud-connected review, copy `.dev.vars.example` to `.dev.vars` inside `app` and supply:
 
@@ -115,6 +115,41 @@ npx wrangler deploy --config wrangler.staging.generated.json --dry-run
 
 `build:staging` uses cloud mode and writes **dist-staging**, without altering **dist-demo**. It generates a gitignored config for **servicelink-staging** with no media bindings and no server secrets, plus noindex and cloud-compatible CSP headers. A failed preparation deletes the generated config and staging output so an old build cannot be mistaken for the new one. Build success is not proof that migrations, Auth redirects or the hosted API work.
 
-After authenticating to the intended owner Cloudflare account, use Wrangler's `secret put --help` guidance to set **SUPABASE_SECRET_KEY**, **SL_TOKEN_SECRET** and **SL_RATE_SECRET** on the generated staging config. `.dev.vars` provides local development values only: it is not uploaded by a deploy. Set secrets without echoing values or committing them. Then deploy explicitly with `npx wrangler deploy --config wrangler.staging.generated.json`. Do not run the demo deploy command for this step. Check that Auth Site URL and redirect URLs use the returned staging origin before enabling signup tests.
+After authenticating to the intended owner Cloudflare account, use Wrangler's `secret put --help` guidance to set **SUPABASE_SECRET_KEY**, **SL_TOKEN_SECRET** and **SL_RATE_SECRET** on the generated staging config. `.dev.vars` provides local development values only: it is not uploaded by a deploy. Set secrets without echoing values or committing them. Then deploy explicitly with `npx wrangler deploy --config wrangler.staging.generated.json`. **Superseded for now:** `servicelink-staging` runs the D1 backend; do not deploy this generated Supabase config to it (see [D1 staging deploy](#d1-staging-deploy)). Do not run the demo deploy command for this step. Check that Auth Site URL and redirect URLs use the returned staging origin before enabling signup tests.
 
 Media comes next: private R2 and Images bindings, reviewed cost/account availability, corresponding server/browser flags and actual upload authorization tests. The initial generated config intentionally rejects media=true instead of pretending those bindings exist. No media resource, subscription or external email has been created by this phase.
+
+## D1 staging deploy
+
+The hosted `servicelink-staging` Worker runs the **D1 backend** (`SL_BACKEND=d1`, database `servicelink-staging`). Its only config is `app/wrangler.staging-d1.jsonc`; it holds no account id, origin, sender or secret. Bookings and media stay off (`false`) in both the Worker and the browser build.
+
+**Never deploy `app/wrangler.jsonc` or the Supabase `wrangler.staging.generated.json` to `servicelink-staging` now.** Either would replace the D1 Worker with a Supabase one. `wrangler.demo.jsonc` is the separate browser-local demo and is not part of this.
+
+Local checks (no Cloudflare access, no `.env` needed):
+
+```sh
+cd app
+npm run build:staging-d1   # dist-staging: backend d1, noindex, CSP connect-src 'self', credential scan
+npm run staging-d1:check   # wrangler deploy --dry-run with the D1 config
+```
+
+### Running the deploy
+
+The workflow is `.github/workflows/sl-staging-deploy.yml` ("SL staging deploy (D1)"). It only runs when started by hand, and its job is skipped unless the run is from `feat/sl-d1-staging`. It uses the GitHub environment `servicelink-staging`, which must hold:
+
+| Name | Kind | Purpose |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | secret | Wrangler deploy, D1 migrations, Worker secrets, workers.dev subdomain lookup |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | Target account |
+| `BREVO_API_KEY` | secret | Put as a Worker secret on every run (through stdin) |
+| `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | variable | Passed to the Worker as vars (the email is masked in logs) |
+
+To run it: GitHub → **Actions** → **SL staging deploy (D1)** → **Run workflow** → **Use workflow from: `feat/sl-d1-staging`** → **Run workflow**. GitHub only lists the workflow once the file is on `main`; the separate registration PR adds only that file, and runs from `main` do nothing because of the branch guard.
+
+What a run does, in order: `npm ci`, lint, tests, `build:staging-d1`, `staging-d1:check`, a check that the Brevo inputs exist, `wrangler d1 migrations apply servicelink-staging --remote`, looking up the workers.dev origin (masked in logs; if the lookup is not permitted it deploys once and reads the printed URL), deploy with `SL_APP_ORIGIN` and the Brevo sender as vars, then Worker secrets: `SL_TOKEN_SECRET` and `SL_RATE_SECRET` are generated only if missing (never rotated by a rerun, because rotating signs everyone out), and `BREVO_API_KEY` is set each run. A smoke test then requires `/api/health` 200 reporting staging with bookings and media off, `/api/profile/workspace` 401 without sign-in, and `/` 200 with `X-Robots-Tag: noindex`.
+
+### Rollback
+
+- **Worker code:** Cloudflare dashboard → Workers & Pages → `servicelink-staging` → **Deployments** → roll back to the previous version.
+- **Taking it offline:** disable the workers.dev route (Settings → Domains & Routes) rather than deleting the Worker, so its D1 binding, secrets and history stay intact.
+- **Database:** D1 migrations are forward-only; never edit an applied migration. Fix forward with a new migration, or restore with D1 **Time Travel** (`wrangler d1 time-travel`) to a point before the bad change. `migrations apply` also captures a backup before applying.
