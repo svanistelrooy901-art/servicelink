@@ -97,8 +97,7 @@ function signedIn(session: D1Session) {
 }
 
 export const d1Auth = {
-  signUp: (email: string, password: string, language: string) =>
-    api<{ ok: true }>('signup', { email, password, language }),
+  signUp: (email: string, language: string) => api<{ ok: true }>('signup', { email, language }),
   forgot: (email: string, language: string) => api<{ ok: true }>('forgot', { email, language }),
   verify: async (token: string) => signedIn(await api<D1Session>('verify', { token })),
   recover: async (token: string) => signedIn(await api<D1Session>('recover', { token })),

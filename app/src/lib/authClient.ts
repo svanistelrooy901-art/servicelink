@@ -6,9 +6,10 @@ import { usingD1 } from './config';
 import { d1Auth, readD1Session } from './d1Auth';
 import { getSupabaseClient } from './supabase';
 
-export async function signUp(email: string, password: string) {
+/** D1 signup takes only the email (the password is set after confirming); Supabase needs one. */
+export async function signUp(email: string, password = '') {
   if (usingD1) {
-    await d1Auth.signUp(email, password, getLanguage());
+    await d1Auth.signUp(email, getLanguage());
     return;
   }
   const { error } = await getSupabaseClient().auth.signUp({

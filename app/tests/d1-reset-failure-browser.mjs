@@ -111,7 +111,7 @@ try {
     await page.goto(`${origin}/signup`);
     const before = inbox.length;
     await page.locator('input[type="email"]').fill(email);
-    await page.locator('input[type="password"]').first().fill('signup-password');
+    assert.equal(await page.locator('input[type="password"]').count(), 0, 'D1 signup asks for the email only');
     await page.getByRole('button', { name: /^(Create account|Cipta akaun)$/ }).click();
     for (let i = 0; i < 100 && inbox.length === before; i++) await new Promise((r) => setTimeout(r, 50));
     assert.equal(inbox.length, before + 1, 'signup mail sent');

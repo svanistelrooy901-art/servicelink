@@ -134,10 +134,12 @@ test('D1 mode: uses /api/auth/*, stores the session, and never touches Supabase'
   const m = await load('d1');
   try {
     assert.equal(await m.session.getAccessToken(), null);
-    await m.client.signUp('a@example.invalid', 'password-1');
+    await m.client.signUp('a@example.invalid');
+    await m.client.signUp('b@example.invalid', 'never-sent-pw');
     await m.client.resetPasswordForEmail('a@example.invalid');
     assert.deepEqual(requests.map((r) => [r.url, r.method, r.body]), [
-      ['/api/auth/signup', 'POST', { email: 'a@example.invalid', password: 'password-1', language: 'bm' }],
+      ['/api/auth/signup', 'POST', { email: 'a@example.invalid', language: 'bm' }],
+      ['/api/auth/signup', 'POST', { email: 'b@example.invalid', language: 'bm' }],
       ['/api/auth/forgot', 'POST', { email: 'a@example.invalid', language: 'bm' }],
     ]);
     assert.equal(await m.client.exchangeRecoveryCode('c'.repeat(64)), 'd1-user');

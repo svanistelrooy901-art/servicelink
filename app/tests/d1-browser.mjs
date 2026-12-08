@@ -171,8 +171,14 @@ try {
     const email = `new-${width}@example.invalid`;
     await page.goto(`${origin}/signup`);
     await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill('signup-password');
+    //    D1 signup asks for the email only, with the helper text under it; no password is sent.
+    assert.equal(await page.locator('input[type="password"]').count(), 0, 'no password field on D1 signup');
+    await page
+      .getByText("We'll email you a link. Open it to confirm your email and set your password.")
+      .waitFor();
+    const signupRequest = page.waitForRequest((r) => r.url().endsWith('/api/auth/signup'));
     await page.getByRole('button', { name: 'Create account' }).click();
+    assert.deepEqual(Object.keys((await signupRequest).postDataJSON()).sort(), ['email', 'language']);
     await page.getByRole('status').filter({ hasText: 'Check your email' }).waitFor();
     const confirm = inbox.at(-1);
     assert.equal(confirm.to, email);

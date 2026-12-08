@@ -104,9 +104,8 @@ export async function authRoutes(request: Request, env: Env, rpc: Rpc, fetcher: 
     await limit(`signup:${ip}`, 5, HOUR);
     const email = normalizeEmail(body.email);
     if (!email) throw new ApiError(400, 'Enter a valid email.');
-    // The signup form still sends a password; it is checked as before but never stored.
-    const problem = passwordProblem(body.password);
-    if (problem) throw new ApiError(400, problem);
+    // Signup takes no password (it is set after the email is confirmed). One sent by an
+    // older client is ignored: never checked, never stored.
     // Counted for every address alike, so the reply never depends on whether it has an account.
     if (!(await allowed(`email:${email}`, 3, HOUR))) return sent();
     const token = await signup(db, email, now);

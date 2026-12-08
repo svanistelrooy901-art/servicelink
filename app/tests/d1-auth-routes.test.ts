@@ -78,7 +78,7 @@ test('signup → emailed link → verify → session works on profile and bookin
   const inbox = new Inbox();
   const c = client({ inbox });
   const e = email();
-  const signup = await json(await c.post('/api/auth/signup', { email: ` ${e.toUpperCase()} `, password: 'route-pass-1', language: 'en' }));
+  const signup = await json(await c.post('/api/auth/signup', { email: ` ${e.toUpperCase()} `, language: 'en' }));
   assert.deepEqual(signup, { status: 200, body: { ok: true } });
   assert.equal(inbox.messages.length, 1);
   assert.equal(inbox.last().to, e);
@@ -114,7 +114,6 @@ test('signup → emailed link → verify → session works on profile and bookin
   assert.equal(await db.prepare('SELECT user_id FROM sl_workspaces WHERE user_id = ?1').bind(verified.body.user.id).first('user_id'), verified.body.user.id);
 
   assert.equal((await c.post('/api/auth/verify', { token })).status, 400, 'verify token is single use');
-  assert.equal((await c.post('/api/auth/login', { email: e, password: 'route-pass-1' })).status, 401, 'the signup password is not kept');
   assert.equal((await c.post('/api/auth/password', { password: 'route-pass-2' }, session)).status, 200, 'first password on the fresh verify session');
   assert.equal((await c.post('/api/auth/login', { email: e, password: 'route-pass-2' })).status, 200);
 });
@@ -179,6 +178,24 @@ test('takeover: an attacker signup never leaves a password the attacker knows on
   assert.equal((await c.post('/api/auth/login', { email: e, password: 'victim-new-pass' })).status, 200);
 });
 
+test('signup needs no password; one sent by an older client is ignored, whatever it is', async () => {
+  const inbox = new Inbox();
+  for (const extra of [{}, { password: 'short' }, { password: 42 }, { password: 'x'.repeat(300) }, { password: 'old-client-pw' }]) {
+    const e = email();
+    const r = await json(await client({ inbox }).post('/api/auth/signup', { email: e, language: 'en', ...extra }));
+    assert.deepEqual(r, { status: 200, body: { ok: true } }, JSON.stringify(extra).slice(0, 40));
+    assert.equal(inbox.last().to, e);
+  }
+  assert.equal(inbox.messages.length, 5);
+  const e = email();
+  await client({ inbox }).post('/api/auth/signup', { email: e, password: 'old-client-pw' });
+  const c = client();
+  const verified = await json(await c.post('/api/auth/verify', { token: new URL(inbox.link()).searchParams.get('token_hash') }));
+  assert.equal(verified.status, 200);
+  assert.equal((await c.post('/api/auth/login', { email: e, password: 'old-client-pw' })).status, 401, 'never stored');
+  assert.equal(await db.prepare('SELECT password_hash FROM sl_users WHERE email = ?1').bind(e).first('password_hash'), null);
+});
+
 test('wrong password gives 401 invalid_credentials; bad input is refused', async () => {
   const e = email();
   await seedUser(db, e, 'right-password');
@@ -192,8 +209,8 @@ test('wrong password gives 401 invalid_credentials; bad input is refused', async
   assert.deepEqual(unknown, wrong);
   assert.equal((await c.post('/api/auth/login', { email: e, password: 42 })).status, 401);
   const inbox = new Inbox();
-  assert.equal((await client({ inbox }).post('/api/auth/signup', { email: 'nope', password: 'long-enough' })).status, 400);
-  assert.equal((await client({ inbox }).post('/api/auth/signup', { email: email(), password: 'short' })).status, 400);
+  assert.equal((await client({ inbox }).post('/api/auth/signup', { email: 'nope' })).status, 400);
+  assert.equal((await client({ inbox }).post('/api/auth/signup', {})).status, 400);
   assert.equal(inbox.messages.length, 0);
   assert.equal((await c.get('/api/auth/login')).status, 405);
   assert.equal((await c.post('/api/auth/unknown', {})).status, 404);

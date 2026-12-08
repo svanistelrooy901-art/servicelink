@@ -125,7 +125,6 @@ try {
     const email = 'lockout-390@example.invalid';
     await page.goto(`${origin}/signup`);
     await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill('signup-password');
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.getByRole('status').filter({ hasText: 'Check your email' }).waitFor();
     await page.goto(inbox.at(-1).text.split('\n').at(-1));
