@@ -35,14 +35,14 @@ test('D1 staging config targets servicelink-staging with D1, media off and no se
   ]);
   // Binding names must match what worker/media.ts reads (env.MEDIA, env.IMAGES).
   assert.deepEqual(config.r2_buckets, [
-    { binding: 'MEDIA', bucket_name: 'servicelink-staging-media' },
+    { binding: 'MEDIA', bucket_name: 'servicelink-staging-media-apac' },
   ]);
   assert.deepEqual(config.images, { binding: 'IMAGES' });
   assert.deepEqual(config.vars, {
     SL_ENVIRONMENT: 'staging',
     SL_BACKEND: 'd1',
-    SL_BOOKINGS_ENABLED: 'false',
-    SL_MEDIA_ENABLED: 'false',
+    SL_BOOKINGS_ENABLED: 'true',
+    SL_MEDIA_ENABLED: 'true',
   });
   const media = readFileSync(new URL('worker/media.ts', app), 'utf8');
   assert.match(media, /env\.MEDIA\b/);
@@ -76,8 +76,8 @@ test('parseJsonc keeps comment-like text inside strings and drops trailing comma
 
 const d1Browser = {
   VITE_DATA_BACKEND: 'd1',
-  VITE_SL_BOOKINGS_ENABLED: 'false',
-  VITE_SL_MEDIA_ENABLED: 'false',
+  VITE_SL_BOOKINGS_ENABLED: 'true',
+  VITE_SL_MEDIA_ENABLED: 'true',
 };
 const origin = 'https://servicelink-staging.example-sub.workers.dev';
 
@@ -91,7 +91,7 @@ test('validateStaging D1 rejects Supabase keys, mismatched flags and wrong backe
     { VITE_SUPABASE_URL: 'https://slfixtureabcdefghijk.supabase.co' },
     { VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x' },
     { VITE_SL_PROJECT_REF: 'slfixtureabcdefghijk' },
-    { VITE_SL_BOOKINGS_ENABLED: 'true' },
+    { VITE_SL_BOOKINGS_ENABLED: 'false' },
     { VITE_SL_MEDIA_ENABLED: undefined },
     { VITE_SL_MEDIA_ENABLED: 'yes' },
     { VITE_EXTRA: 'x' },

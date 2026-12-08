@@ -20,7 +20,7 @@ url="\${@: -1}"
 next() { n=$(cat "$D/$1" 2>/dev/null || echo 0); echo $((n + 1)) > "$D/$1"; read -ra c <<< "$2"; i=$(( n < \${#c[@]} ? n : \${#c[@]} - 1 )); printf '%s' "\${c[$i]}"; }
 case "$url" in
   */api/health)
-    while [ $# -gt 0 ]; do if [ "$1" = -o ]; then printf '%s' '{"environment":"staging","bookings":false,"media":false}' > "$2"; fi; shift; done
+    while [ $# -gt 0 ]; do if [ "$1" = -o ]; then printf '%s' '{"environment":"staging","bookings":true,"media":true}' > "$2"; fi; shift; done
     next h "$H_CODES";;
   */api/profile/workspace) next w "$W_CODES";;
   */) printf 'HTTP/2 200\\r\\nx-robots-tag: noindex\\r\\n\\r\\n';;

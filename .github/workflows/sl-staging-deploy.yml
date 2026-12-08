@@ -160,8 +160,8 @@ jobs:
             sleep 5
           done
           if [ "$code" != 200 ]; then echo "::error::/api/health returned $code, expected 200."; exit 1; fi
-          if ! jq -e '.environment == "staging" and .bookings == false and .media == false' "$health" > /dev/null; then
-            echo "::error::/api/health did not report staging with bookings and media off."
+          if ! jq -e '.environment == "staging" and .bookings == true and .media == true' "$health" > /dev/null; then
+            echo "::error::/api/health did not report staging with bookings and media on."
             exit 1
           fi
           code=000

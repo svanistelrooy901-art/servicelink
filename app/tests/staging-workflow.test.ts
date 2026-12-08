@@ -149,7 +149,7 @@ test('smoke test asserts health 200, unauthenticated profile 401 and noindex roo
   const smoke = step('Smoke test').run!;
   assert.match(smoke, /\$SL_ORIGIN\/api\/health/);
   assert.match(smoke, /"\$code" != 200/);
-  assert.match(smoke, /\.environment == "staging" and \.bookings == false and \.media == false/);
+  assert.match(smoke, /\.environment == "staging" and \.bookings == true and \.media == true/);
   assert.match(smoke, /\$SL_ORIGIN\/api\/profile\/workspace/);
   assert.match(smoke, /"\$code" != 401/);
   // Both endpoint checks retry while a fresh deploy propagates; no unused loop variable.
@@ -173,7 +173,7 @@ test('smoke test retries the 401 check and fails if it never gets 401', {
 url="\${@: -1}"
 case "$url" in
   */api/health)
-    while [ $# -gt 0 ]; do if [ "$1" = -o ]; then printf '%s' '{"environment":"staging","bookings":false,"media":false}' > "$2"; fi; shift; done
+    while [ $# -gt 0 ]; do if [ "$1" = -o ]; then printf '%s' '{"environment":"staging","bookings":true,"media":true}' > "$2"; fi; shift; done
     printf 200;;
   */api/profile/workspace)
     n=$(cat "$WS_COUNT" 2>/dev/null || echo 0); echo $((n + 1)) > "$WS_COUNT"
