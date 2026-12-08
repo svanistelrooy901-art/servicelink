@@ -2,7 +2,7 @@
 // Raw tokens are 32 random bytes as hex (same shape as booking tokens); only their
 // SHA-256 is stored. Every function takes `now` so tests can drive the clock.
 import { sha256, tokenPattern } from '../booking.ts';
-import { hashPassword, verifyPassword } from '../password.ts';
+import { hashPassword, needsRehash, verifyPassword } from '../password.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -106,7 +106,12 @@ export async function verifyEmail(db: D1Database, token: unknown, now: number): 
   ]);
 }
 
-/** Password login. Null for unknown, unconfirmed or wrong; all paths derive one hash. */
+/**
+ * Password login. Null for unknown, unconfirmed or wrong; all of those derive one hash.
+ * A good sign-in on a hash with older settings derives once more to rewrite it, in the
+ * same batch as the session. The rewrite only lands if the stored hash is still the one
+ * just checked, so a password change made meanwhile is never overwritten.
+ */
 export async function login(db: D1Database, email: string, password: string, now: number): Promise<SessionGrant | null> {
   const user = await db
     .prepare('SELECT id, password_hash, email_verified_at FROM sl_users WHERE email = ?1')
@@ -114,7 +119,14 @@ export async function login(db: D1Database, email: string, password: string, now
     .first<Row>();
   const ok = await verifyPassword(password, user?.password_hash);
   if (!ok || !user || user.email_verified_at === null) return null;
-  return grant(db, user.id, now);
+  const extra = needsRehash(user.password_hash)
+    ? [
+        db
+          .prepare('UPDATE sl_users SET password_hash = ?1 WHERE id = ?2 AND password_hash = ?3')
+          .bind(await hashPassword(password), user.id, user.password_hash),
+      ]
+    : [];
+  return grant(db, user.id, now, extra);
 }
 
 /**
