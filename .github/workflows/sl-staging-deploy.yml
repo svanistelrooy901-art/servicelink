@@ -71,7 +71,16 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler d1 migrations apply servicelink-staging --remote --config wrangler.staging-d1.jsonc
+        run: |
+          # Trim whitespace a pasted secret may carry (newline, CR, spaces) and check the shape.
+          # The value is never printed.
+          CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID//[[:space:]]/}
+          export CLOUDFLARE_ACCOUNT_ID
+          if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character lowercase hex Cloudflare account id."
+            exit 1
+          fi
+          npx wrangler d1 migrations apply servicelink-staging --remote --config wrangler.staging-d1.jsonc
 
       - name: Resolve workers.dev origin
         env:
@@ -80,6 +89,14 @@ jobs:
           BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
           BREVO_SENDER_NAME: ${{ vars.BREVO_SENDER_NAME }}
         run: |
+          # Trim whitespace a pasted secret may carry (newline, CR, spaces) and check the shape.
+          # The value is never printed.
+          CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID//[[:space:]]/}
+          export CLOUDFLARE_ACCOUNT_ID
+          if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character lowercase hex Cloudflare account id."
+            exit 1
+          fi
           subdomain=""
           if body=$(curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" 2>/dev/null); then
@@ -119,6 +136,14 @@ jobs:
           BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
           BREVO_SENDER_NAME: ${{ vars.BREVO_SENDER_NAME }}
         run: |
+          # Trim whitespace a pasted secret may carry (newline, CR, spaces) and check the shape.
+          # The value is never printed.
+          CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID//[[:space:]]/}
+          export CLOUDFLARE_ACCOUNT_ID
+          if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character lowercase hex Cloudflare account id."
+            exit 1
+          fi
           npx wrangler deploy --config wrangler.staging-d1.jsonc \
             --var "SL_APP_ORIGIN:$SL_ORIGIN" \
             --var "BREVO_SENDER_EMAIL:$BREVO_SENDER_EMAIL" \
@@ -130,6 +155,14 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
         run: |
+          # Trim whitespace a pasted secret may carry (newline, CR, spaces) and check the shape.
+          # The value is never printed.
+          CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID//[[:space:]]/}
+          export CLOUDFLARE_ACCOUNT_ID
+          if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character lowercase hex Cloudflare account id."
+            exit 1
+          fi
           # Names only: wrangler secret list prints a JSON array of {name, type}, never values.
           # Stop explicitly if the list fails, so a failed lookup can never rotate existing secrets.
           listing=$(npx wrangler secret list --config wrangler.staging-d1.jsonc) || exit 1

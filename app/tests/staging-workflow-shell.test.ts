@@ -23,6 +23,7 @@ const tools = ['bash', 'openssl', 'jq'].every(hasTool);
 
 const NPX = `#!/bin/bash
 echo "npx $*" >> "$SIM_CALLS"
+printf 'npx-account [%s]\\n' "$CLOUDFLARE_ACCOUNT_ID" >> "$SIM_CALLS"
 case "$1 $2 $3" in
   "wrangler secret list")
     case "$LIST_MODE" in
@@ -85,7 +86,9 @@ test('steps run under GitHub bash (-eo pipefail): no step overrides the shell', 
 });
 
 const BREVO = 'xkeysib-TESTONLY-not-a-real-key-000';
-const secretEnv = { BREVO_API_KEY: BREVO, CLOUDFLARE_API_TOKEN: 'cf-testonly', CLOUDFLARE_ACCOUNT_ID: 'acct-testonly' };
+// Fake account id: the right shape (32 lowercase hex), not a real account.
+const ACCOUNT = '0123456789abcdef0123456789abcdef';
+const secretEnv = { BREVO_API_KEY: BREVO, CLOUDFLARE_API_TOKEN: 'cf-testonly', CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
 
 test('Set Worker secrets: token/rate put only when missing, never when list fails', { skip: !tools }, () => {
   const expected: Record<string, string[] | null> = {
@@ -112,14 +115,15 @@ test('Set Worker secrets: token/rate put only when missing, never when list fail
       const lines = r.out.split('\n').filter((l) => l.includes(value));
       assert.deepEqual(lines, name === 'BREVO_API_KEY' ? [] : [`::add-mask::${value}`], `${mode} ${name}`);
     }
-    assert.doesNotMatch(r.out, /cf-testonly|acct-testonly/);
+    assert.doesNotMatch(r.out, /cf-testonly/);
+    assert.ok(!r.out.includes(ACCOUNT), `${mode}: account id printed`);
   }
 });
 
 test('Resolve workers.dev origin: API, fallback deploy and failure paths', { skip: !tools }, () => {
   const base = {
     CLOUDFLARE_API_TOKEN: 'cf-testonly',
-    CLOUDFLARE_ACCOUNT_ID: 'acct-testonly',
+    CLOUDFLARE_ACCOUNT_ID: ACCOUNT,
     BREVO_SENDER_EMAIL: 'sender@example.test',
     BREVO_SENDER_NAME: 'Test',
   };
@@ -147,7 +151,55 @@ test('Resolve workers.dev origin: API, fallback deploy and failure paths', { ski
     for (const line of r.out.split('\n'))
       if (!line.startsWith('::add-mask::')) assert.doesNotMatch(line, /fixture-sub/, `${label}: ${line}`);
     assert.doesNotMatch(r.out, /cf-testonly/);
+    assert.ok(!r.out.includes(ACCOUNT), `${label}: account id printed`);
   }
+});
+
+// Every step that uses CLOUDFLARE_ACCOUNT_ID trims whitespace from it, exports it and refuses
+// anything that is not 32 lowercase hex before calling curl or npx. The id is never printed.
+const accountSteps: [string, Record<string, string>][] = [
+  ['Apply D1 migrations', {}],
+  ['Resolve workers.dev origin', { CURL_MODE: 'ok', DEPLOY_MODE: 'ok', BREVO_SENDER_EMAIL: 'sender@example.test', BREVO_SENDER_NAME: 'Test' }],
+  ['Deploy', { SL_ORIGIN: 'https://servicelink-staging.fixture-sub.workers.dev', BREVO_SENDER_EMAIL: 'sender@example.test', BREVO_SENDER_NAME: 'Test' }],
+  ['Set Worker secrets', { LIST_MODE: 'both', BREVO_API_KEY: BREVO }],
+];
+
+test('the four account-id steps are exactly the steps with CLOUDFLARE_ACCOUNT_ID', () => {
+  assert.deepEqual(
+    job.steps.filter((s: { env?: Record<string, string> }) => s.env?.CLOUDFLARE_ACCOUNT_ID).map((s: { name: string }) => s.name),
+    accountSteps.map(([name]) => name),
+  );
+});
+
+test('account id: pasted whitespace is trimmed and the clean id reaches curl/npx', { skip: !tools }, () => {
+  for (const [step, extra] of accountSteps)
+    for (const pasted of [ACCOUNT, `${ACCOUNT}\n`, `  ${ACCOUNT} \r\n`, `\t${ACCOUNT}\r`]) {
+      const label = `${step} ${JSON.stringify(pasted)}`;
+      const r = run(step, { CLOUDFLARE_API_TOKEN: 'cf-testonly', CLOUDFLARE_ACCOUNT_ID: pasted, ...extra });
+      assert.equal(r.status, 0, `${label}: ${r.out}`);
+      assert.ok(!r.out.includes(ACCOUNT), `${label}: account id printed`);
+      if (step === 'Resolve workers.dev origin')
+        assert.ok(r.calls.includes(`/accounts/${ACCOUNT}/workers/subdomain`), `${label}: ${r.calls}`);
+      else {
+        const seen = [...r.calls.matchAll(/^npx-account \[(.*)\]$/gm)].map((m) => m[1]);
+        assert.ok(seen.length > 0, label);
+        for (const id of seen) assert.equal(id, ACCOUNT, label);
+      }
+      assert.doesNotMatch(r.calls, /\r/, `${label}: a carriage return reached a call`);
+    }
+});
+
+test('account id: a wrong shape fails with ::error:: before any curl or npx call', { skip: !tools }, () => {
+  for (const [step, extra] of accountSteps)
+    for (const bad of ['abc', '', '   \n', ACCOUNT.toUpperCase(), ACCOUNT.slice(1), `${ACCOUNT}0`, `${ACCOUNT.slice(0, 16)} ${ACCOUNT.slice(16, 31)}g`]) {
+      const label = `${step} ${JSON.stringify(bad)}`;
+      const r = run(step, { CLOUDFLARE_API_TOKEN: 'cf-testonly', CLOUDFLARE_ACCOUNT_ID: bad, ...extra });
+      assert.notEqual(r.status, 0, label);
+      assert.match(r.out, /^::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character lowercase hex Cloudflare account id\.$/m, label);
+      assert.equal(r.calls, '', `${label}: no curl/npx call`);
+      assert.deepEqual(r.puts, [], label);
+      if (bad.trim()) assert.ok(!r.out.includes(bad.trim()), `${label}: value printed`);
+    }
 });
 
 test('Check environment inputs: masks the sender first and fails on any missing input', { skip: !tools }, () => {
