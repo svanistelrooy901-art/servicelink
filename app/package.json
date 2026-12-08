@@ -25,6 +25,7 @@
     "test:supabase-callback-browser": "node --experimental-strip-types tests/supabase-callback-browser.mjs",
     "test:d1-reset-failure-browser": "node --experimental-strip-types tests/d1-reset-failure-browser.mjs",
     "test:supabase-set-password-browser": "node tests/supabase-set-password-browser.mjs",
+    "test:supabase-signup-browser": "node tests/supabase-signup-browser.mjs",
     "staging:check": "node scripts/staging.mjs",
     "build:staging": "node scripts/staging.mjs --build",
     "build:staging-d1": "node scripts/build-staging-d1.mjs",

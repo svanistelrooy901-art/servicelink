@@ -12,7 +12,7 @@ const configUrl = new URL('wrangler.staging-d1.jsonc', app);
 const raw = readFileSync(configUrl, 'utf8');
 const config = readJsonc(configUrl);
 
-test('D1 staging config targets servicelink-staging with D1, media off and no secrets', () => {
+test('D1 staging config targets servicelink-staging with D1, media on (R2 + Images) and no secrets', () => {
   assert.equal(config.name, 'servicelink-staging');
   assert.equal(config.main, 'worker/index.ts');
   assert.equal(config.compatibility_date, '2026-10-25');
