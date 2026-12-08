@@ -1,8 +1,12 @@
 // Password hashing for D1 sign-in. Hand-written on Web Crypto (no library):
-// PBKDF2-HMAC-SHA-512, 100,000 iterations (the Workers runtime maximum), 16-byte salt,
-// 32-byte output, stored as `pbkdf2-sha512$100000$<salt b64>$<hash b64>`.
+// PBKDF2-HMAC-SHA-512, 20,000 iterations, 16-byte salt, 32-byte output, stored as
+// `pbkdf2-sha512$20000$<salt b64>$<hash b64>`. Hashes from before the switch use
+// 100,000 iterations; they still verify and are rewritten at the next good sign-in
+// (see needsRehash). Any other parameter set is refused.
 const ALGORITHM = 'pbkdf2-sha512';
-const ITERATIONS = 100_000;
+const ITERATIONS = 20_000;
+const LEGACY_ITERATIONS = 100_000;
+const ACCEPTED = new Set([`${ALGORITHM}$${ITERATIONS}`, `${ALGORITHM}$${LEGACY_ITERATIONS}`]);
 const SALT_BYTES = 16;
 const HASH_BYTES = 32;
 export const PASSWORD_MIN_LENGTH = 8; // Matches minLength={8} on the signup and reset forms.
@@ -36,28 +40,31 @@ function equal(a: Uint8Array, b: Uint8Array) {
   return diff === 0;
 }
 
-// Used when the email is unknown or has no password yet, so the response takes the same time.
-let dummy: Promise<string> | null = null;
-const dummyHash = () => (dummy ??= hashPassword(crypto.randomUUID()));
+// Used when the email is unknown, has no password yet or holds an unaccepted hash, so the
+// response still costs one derivation at the current settings. Fixed at module load: a
+// zero salt and zero hash need no derivation, and `real` stays false whenever it is used.
+const DUMMY_HASH = `${ALGORITHM}$${ITERATIONS}$${b64(new Uint8Array(SALT_BYTES))}$${b64(new Uint8Array(HASH_BYTES))}`;
 
-/** Constant-time check. A missing or malformed stored hash still costs one full derivation. */
-export async function verifyPassword(password: string, stored: string | null | undefined) {
-  let parts = (stored ?? '').split('$');
-  let real = true;
-  if (parts.length !== 4 || parts[0] !== ALGORITHM || parts[1] !== String(ITERATIONS)) {
-    parts = (await dummyHash()).split('$');
-    real = false;
-  }
-  let salt: Uint8Array, expected: Uint8Array;
+function parse(stored: string | null | undefined) {
+  const parts = (stored ?? '').split('$');
+  if (parts.length !== 4 || !ACCEPTED.has(`${parts[0]}$${parts[1]}`)) return null;
   try {
-    salt = unb64(parts[2]);
-    expected = unb64(parts[3]);
+    return { iterations: Number(parts[1]), salt: unb64(parts[2]), expected: unb64(parts[3]) };
   } catch {
-    parts = (await dummyHash()).split('$');
-    salt = unb64(parts[2]);
-    expected = unb64(parts[3]);
-    real = false;
+    return null;
   }
-  const actual = await derive(password, salt, ITERATIONS);
-  return equal(actual, expected) && real;
+}
+
+/** True for an accepted hash stored with older settings (it should be rewritten after a good sign-in). */
+export function needsRehash(stored: string | null | undefined) {
+  const parsed = parse(stored);
+  return parsed !== null && parsed.iterations !== ITERATIONS;
+}
+
+/** Constant-time check. A missing, malformed or unaccepted stored hash still costs one full derivation. */
+export async function verifyPassword(password: string, stored: string | null | undefined) {
+  const parsed = parse(stored);
+  const { iterations, salt, expected } = parsed ?? parse(DUMMY_HASH)!;
+  const actual = await derive(password, salt, iterations);
+  return equal(actual, expected) && parsed !== null;
 }
