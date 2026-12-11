@@ -63,8 +63,15 @@ test('D1 public profile reads: limit and read in one batch, same data, 429 over 
     const stored = publicSnapshot(profile as ProviderProfile);
     const publishedAt = Date.UTC(2026, 11, 1);
     await raw
-      .prepare('INSERT INTO sl_public_profiles(user_id, slug, profile, published_at) VALUES (?1, ?2, ?3, ?4)')
-      .bind('22222222-2222-4222-8222-222222222222', profile.slug, JSON.stringify(stored), publishedAt)
+      .prepare(
+        'INSERT INTO sl_public_profiles(user_id, slug, profile, published_at) VALUES (?1, ?2, ?3, ?4)',
+      )
+      .bind(
+        '22222222-2222-4222-8222-222222222222',
+        profile.slug,
+        JSON.stringify(stored),
+        publishedAt,
+      )
       .run();
     const ip = (n: number) => ({ 'CF-Connecting-IP': `203.0.113.${n}` });
     const get = (path: string, headers: Record<string, string>) =>
@@ -98,23 +105,39 @@ test('D1 public profile reads: limit and read in one batch, same data, 429 over 
     });
 
     calls.length = 0;
-    assert.equal(await (await post('/api/profile/public', { slug: 'missing-slug' }, ip(1))).json(), null);
+    assert.equal(
+      await (await post('/api/profile/public', { slug: 'missing-slug' }, ip(1))).json(),
+      null,
+    );
     assert.deepEqual(calls, ['batch:3']);
     calls.length = 0;
-    assert.equal(await (await post('/api/profile/public', { slug: 'Bad Slug' }, ip(1))).json(), null);
+    assert.equal(
+      await (await post('/api/profile/public', { slug: 'Bad Slug' }, ip(1))).json(),
+      null,
+    );
     assert.deepEqual(calls, ['batch:2'], 'an invalid link still counts against the limit');
 
     const realNow = Date.now;
     const frozen = realNow();
     Date.now = () => frozen;
     try {
-      for (let i = 0; i < 60; i++) assert.equal((await get('/api/profile/list', ip(2))).status, 200);
+      for (let i = 0; i < 60; i++)
+        assert.equal((await get('/api/profile/list', ip(2))).status, 200);
       const limited = await get('/api/profile/list', ip(2));
       assert.equal(limited.status, 429);
-      assert.deepEqual(await limited.json(), { error: 'Too many requests. Please wait and try again.' });
-      assert.equal((await get('/api/profile/list', ip(2))).status, 429, 'still 429 after the limit');
+      assert.deepEqual(await limited.json(), {
+        error: 'Too many requests. Please wait and try again.',
+      });
+      assert.equal(
+        (await get('/api/profile/list', ip(2))).status,
+        429,
+        'still 429 after the limit',
+      );
       for (let i = 0; i < 119; i++)
-        assert.equal((await post('/api/profile/public', { slug: profile.slug }, ip(3))).status, 200);
+        assert.equal(
+          (await post('/api/profile/public', { slug: profile.slug }, ip(3))).status,
+          200,
+        );
       // Invalid links share the same 120-per-minute window.
       assert.equal((await post('/api/profile/public', { slug: 'x' }, ip(3))).status, 200);
       assert.equal((await post('/api/profile/public', { slug: profile.slug }, ip(3))).status, 429);

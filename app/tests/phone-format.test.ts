@@ -13,7 +13,16 @@ test('formatMalaysiaPhone: 10-digit (011) mobile numbers', () => {
 });
 
 test('formatMalaysiaPhone: anything else is shown as stored', () => {
-  for (const value of ['', '0123456789', '+60123456789', '6012345678', '6012345678901', '65123456789', 'call me', '60 12 345 6789'])
+  for (const value of [
+    '',
+    '0123456789',
+    '+60123456789',
+    '6012345678',
+    '6012345678901',
+    '65123456789',
+    'call me',
+    '60 12 345 6789',
+  ])
     assert.equal(formatMalaysiaPhone(value), value);
 });
 
