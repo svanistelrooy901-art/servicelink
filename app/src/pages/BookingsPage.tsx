@@ -25,6 +25,7 @@ import {
 } from '../lib/bookingRules';
 import { formatMY } from '../i18n/format';
 import { bookingsEnabled } from '../lib/config';
+import { formatMalaysiaPhone } from '../lib/whatsappNumber';
 export function BookingsPage() {
   const { data, busy, error, feedback, refresh, run } = useBookings();
   const { workspace } = useAppStore();
@@ -297,7 +298,7 @@ function OwnerBookingCard({
       <div className="owner-booking-grid">
         <section>
           <h3>{b.customerName}</h3>
-          <p>{b.customerPhone}</p>
+          <p>{formatMalaysiaPhone(b.customerPhone)}</p>
           {b.customerEmail && <p>{b.customerEmail}</p>}
           {b.mode === 'event' && b.event && (
             <p className="tiny">
