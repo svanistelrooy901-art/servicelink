@@ -328,7 +328,7 @@ try {
   await manual.getByLabel('Customer name', { exact: true }).fill('Demo Walk Manual');
   await manual.getByLabel('Mobile number', { exact: true }).fill('0120000001');
   await manual
-    .getByLabel('I agree to share these details with this provider to handle my booking.')
+    .getByLabel('I confirm the customer agreed to this booking and these details.')
     .check();
   await manual.getByRole('button', { name: 'Add accepted manual booking', exact: true }).click();
   await owner.getByRole('status').filter({ hasText: 'Manual booking added' }).waitFor();

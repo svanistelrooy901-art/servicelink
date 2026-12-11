@@ -98,6 +98,9 @@ test('approved BM wording (Mamu, 11 Dec 2026)', () => {
     'These invoice details save together with your availability and payment details below.':
       'Butiran invois ini disimpan bersama ketersediaan dan maklumat bayaran anda di bawah.',
     'Customer name': 'Nama pelanggan',
+    "This is only an estimate based on the service's rate.": 'Ini hanya anggaran berdasarkan kadar servis.',
+    'I confirm the customer agreed to this booking and these details.':
+      'Saya sahkan pelanggan telah bersetuju dengan tempahan dan butiran ini.',
   };
   for (const [k, v] of Object.entries(approved)) assert.equal(bm[k], v, k);
 });

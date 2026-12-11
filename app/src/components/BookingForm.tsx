@@ -391,7 +391,13 @@ export function BookingForm({
         <p className="booking-estimate">
           {t('Estimated service price')}{' '}
           <strong>{t(mode === 'event' && service ? priceLabel(service) : money(estimate))}</strong>
-          <small>{t('Provider confirms the final amount and any extras before you pay.')}</small>
+          <small>
+            {t(
+              manual
+                ? "This is only an estimate based on the service's rate."
+                : 'Provider confirms the final amount and any extras before you pay.',
+            )}
+          </small>
         </p>
         <label className="check-row">
           <input
@@ -400,7 +406,11 @@ export function BookingForm({
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
           />
-          {t('I agree to share these details with this provider to handle my booking.')}
+          {t(
+            manual
+              ? 'I confirm the customer agreed to this booking and these details.'
+              : 'I agree to share these details with this provider to handle my booking.',
+          )}
         </label>
         {error && (
           <p role="alert" className="error-box">
