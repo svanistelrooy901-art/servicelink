@@ -1,6 +1,7 @@
 // Adapted from AdvisorLink useAppStore: separate editable draft, saved draft and publication.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { repository } from '../lib/repository';
+import { samePublicProfile } from '../lib/profile';
 import type { ProviderProfile, Workspace } from '../lib/types';
 interface Store {
   workspace: Workspace | null;
@@ -46,7 +47,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [workspace, profile],
   );
   const unpublishedChanges = Boolean(
-    workspace?.published && JSON.stringify(profile) !== JSON.stringify(workspace.published),
+    workspace?.published && profile && !samePublicProfile(profile, workspace.published),
   );
   useEffect(() => {
     if (!dirty && !mediaBusy) return;
