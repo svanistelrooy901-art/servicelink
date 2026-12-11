@@ -197,7 +197,9 @@ export function BookingForm({
       <fieldset disabled={submitting}>
         <div className="booking-notice">
           {t(
-            'All times are Malaysia time (MYT). This is a request; the provider must accept before any payment is due.',
+            manual
+              ? 'All times are Malaysia time (MYT). This saves as an accepted booking for your records.'
+              : 'All times are Malaysia time (MYT). This is a request; the provider must accept before any payment is due.',
           )}
         </div>
         <label>

@@ -101,6 +101,8 @@ test('approved BM wording (Mamu, 11 Dec 2026)', () => {
     "This is only an estimate based on the service's rate.": 'Ini hanya anggaran berdasarkan kadar servis.',
     'I confirm the customer agreed to this booking and these details.':
       'Saya sahkan pelanggan telah bersetuju dengan tempahan dan butiran ini.',
+    'All times are Malaysia time (MYT). This saves as an accepted booking for your records.':
+      'Semua waktu mengikut waktu Malaysia (MYT). Ini akan disimpan sebagai tempahan yang telah diterima untuk rekod anda.',
   };
   for (const [k, v] of Object.entries(approved)) assert.equal(bm[k], v, k);
 });

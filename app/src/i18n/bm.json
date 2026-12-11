@@ -27,6 +27,7 @@
   "Loading available times…": "Memuatkan waktu tersedia…",
   "This provider has not enabled booking requests yet.": "Penyedia servis ini belum mengaktifkan permintaan tempahan.",
   "All times are Malaysia time (MYT). This is a request; the provider must accept before any payment is due.": "Semua waktu mengikut waktu Malaysia (MYT). Ini ialah permintaan; penyedia servis perlu menerimanya sebelum bayaran perlu dibuat.",
+  "All times are Malaysia time (MYT). This saves as an accepted booking for your records.": "Semua waktu mengikut waktu Malaysia (MYT). Ini akan disimpan sebagai tempahan yang telah diterima untuk rekod anda.",
   "Choose a service": "Pilih servis",
   "Requested start date": "Tarikh mula yang diminta",
   "Preferred date": "Tarikh pilihan",
