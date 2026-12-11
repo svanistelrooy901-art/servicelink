@@ -227,9 +227,13 @@ export function BookingsPage() {
             <CalendarDays size={27} />
             <h2>{t('Your next connection is on its way.')}</h2>
             <p>
-              {t(
-                'No bookings in this view yet. Enable booking requests in Availability and publish your profile.',
-              )}
+              {!data.settings.enabled || !workspace?.published
+                ? t(
+                    'No bookings in this view yet. Enable booking requests in Availability and publish your profile.',
+                  )
+                : filter === 'requested'
+                  ? t('No new requests right now. New customer requests will appear here.')
+                  : t('No bookings in this view yet.')}
             </p>
           </section>
         )}
@@ -289,7 +293,7 @@ function OwnerBookingCard({
       <div className="section-label">
         <div>
           <span className="eyebrow">
-            {b.reference} · {b.source === 'provider' ? 'MANUAL ENTRY' : 'CUSTOMER REQUEST'}
+            {b.reference} · {b.source === 'provider' ? t('MANUAL ENTRY') : t('CUSTOMER REQUEST')}
           </span>
           <h2>{b.service.name}</h2>
         </div>
