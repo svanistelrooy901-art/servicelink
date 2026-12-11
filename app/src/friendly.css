@@ -1421,8 +1421,10 @@ img.media-loading {
     opacity: 0.55;
   }
 }
-/* Narrow phones: keep the hero heading clear of the decorative mark and its stamps. */
-@media (max-width: 480px) {
+/* Narrow phones: keep the hero heading clear of the decorative mark and its stamps.
+   Matches the other narrow-phone rules in this file and index.css (max-width: 680px) —
+   480px left a gap where the heading still ran into the mark (UAT retest, 11 Dec). */
+@media (max-width: 680px) {
   .market-mini-stamp {
     display: none;
   }

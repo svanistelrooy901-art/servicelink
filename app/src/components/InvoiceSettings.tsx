@@ -63,7 +63,7 @@ export function InvoiceSettings({
           </button>
         </div>
       )}
-      <label>
+      <label className="btn-secondary upload-label">
         {t('Upload invoice logo')}
         <input
           type="file"
