@@ -5,7 +5,7 @@
 // Run: node --experimental-strip-types tests/uat-gaps-browser.mjs
 //   9   ScrollToTop: link (PUSH) scrolls to top; Back (POP) never calls scrollTo
 //   10  MediaImage: a visitor with a stale (server-revoked) session still sees public images
-//       (token first, 401 falls back to the anonymous read)
+//       (token first, 401 falls back to the anonymous read; a 500 on the token read too)
 //   P   the session token never appears in a URL; a fictional customer phone and name never
 //       appear in a URL, in browser storage or in the console
 import assert from 'node:assert/strict';
@@ -79,6 +79,9 @@ const urls = [],
 // While set, /api/auth/session answers late, so images start before the app can drop a stale
 // session (otherwise the order is a race and the token-first path may not run).
 let sessionDelay = 0;
+// While set, a media read that carries a bearer token answers 500 (a server hiccup on the
+// signed-in check) without reaching the Worker.
+let bearerMedia500 = false;
 
 async function newContext(language) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -89,6 +92,16 @@ async function newContext(language) {
     if (url.startsWith(`${origin}/api/`)) {
       if (sessionDelay && url === `${origin}/api/auth/session`)
         await new Promise((r) => setTimeout(r, sessionDelay));
+      if (
+        bearerMedia500 &&
+        url.startsWith(`${origin}/api/media/`) &&
+        request.headers().authorization
+      ) {
+        mediaResponses.push({ status: 500, auth: 'bearer' });
+        return route
+          .fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' })
+          .catch(() => {});
+      }
       const body = request.postDataBuffer();
       let response;
       try {
@@ -247,6 +260,27 @@ try {
     mediaResponses.some((r) => r.auth === 'anonymous' && r.status === 200),
     'then the anonymous public read succeeded',
   );
+  // Same visitor, but the signed-in media read fails with a 500: still falls back to anonymous.
+  mediaResponses.length = 0;
+  bearerMedia500 = true;
+  const hiccup = await staleContext.newPage();
+  watch(hiccup);
+  await hiccup.goto(`${origin}/p/${slug}`);
+  await hiccup.locator('.profile-banner-image:not(.media-loading)').waitFor({ timeout: 15000 });
+  assert.equal(
+    await hiccup.locator('img.media-failed').count(),
+    0,
+    'no failed images (500 on the signed-in read)',
+  );
+  assert.ok(
+    mediaResponses.some((r) => r.auth === 'bearer' && r.status === 500),
+    'token was tried first and the server answered 500',
+  );
+  assert.ok(
+    mediaResponses.some((r) => r.auth === 'anonymous' && r.status === 200),
+    'then the anonymous public read succeeded after the 500',
+  );
+  bearerMedia500 = false;
   sessionDelay = 0;
   checks++;
   await staleContext.close();

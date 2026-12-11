@@ -31,7 +31,8 @@ export function MediaImage({
       else {
         // Signed-in owners send their session first: their unpublished uploads are private,
         // so an anonymous first try would log a 404 before the retry. Anonymous visitors
-        // never send a token; an expired session (401) falls back to the public read.
+        // never send a token. If the signed-in read fails for any reason (expired session,
+        // a server hiccup), retry anonymously so a public image still loads.
         const token = await getAccessToken();
         const read = (headers?: HeadersInit) =>
           fetch(src, {
@@ -41,7 +42,7 @@ export function MediaImage({
             signal: controller.signal,
           });
         response = token ? await read({ Authorization: `Bearer ${token}` }) : await read();
-        if (token && response.status === 401) response = await read();
+        if (token && !response.ok) response = await read();
       }
       if (!response.ok) throw new Error(t('Image unavailable.'));
       object = URL.createObjectURL(await response.blob());
