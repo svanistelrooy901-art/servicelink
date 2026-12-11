@@ -31,7 +31,8 @@
     "staging:check": "node scripts/staging.mjs",
     "build:staging": "node scripts/staging.mjs --build",
     "build:staging-d1": "node scripts/build-staging-d1.mjs",
-    "staging-d1:check": "wrangler deploy --config wrangler.staging-d1.jsonc --dry-run --outdir .wrangler/staging-d1-bundle"
+    "staging-d1:check": "wrangler deploy --config wrangler.staging-d1.jsonc --dry-run --outdir .wrangler/staging-d1-bundle",
+    "test:bm-walk-browser": "node --experimental-strip-types tests/bm-walk-390-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.116.0",
