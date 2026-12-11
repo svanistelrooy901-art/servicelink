@@ -942,6 +942,7 @@ td {
   aspect-ratio: 8 / 3;
   padding: 0;
   border: 0;
+  background: var(--sl-mint);
 }
 .profile-banner-image {
   position: absolute;
@@ -1403,5 +1404,20 @@ td {
   .invoice-customer,
   .invoice-service {
     break-inside: avoid;
+  }
+}
+
+/* Private images load through the API: a soft tint stands in until (or if) they arrive. */
+img.media-loading {
+  background: var(--sl-mint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  img.media-loading:not(.media-failed) {
+    animation: media-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes media-pulse {
+  50% {
+    opacity: 0.55;
   }
 }
