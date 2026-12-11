@@ -45,6 +45,7 @@ export function BookingsPage() {
         <p>{t('Bookings are not enabled in this environment yet.')}</p>
       </section>
     );
+  const loaded = data !== null;
   const bookings = data?.bookings ?? [];
   const requested = bookings.filter((b) => effectiveStatus(b) === 'requested');
   const confirmed = bookings.filter((b) => effectiveStatus(b) === 'confirmed');
@@ -97,15 +98,15 @@ export function BookingsPage() {
       <div className="booking-stats">
         <div>
           <span>{t('Awaiting your reply')}</span>
-          <strong>{requested.length}</strong>
+          <strong>{loaded ? requested.length : '–'}</strong>
         </div>
         <div>
           <span>{t('Awaiting payment')}</span>
-          <strong>{awaiting.length}</strong>
+          <strong>{loaded ? awaiting.length : '–'}</strong>
         </div>
         <div>
           <span>{t('Confirmed bookings')}</span>
-          <strong>{confirmed.length}</strong>
+          <strong>{loaded ? confirmed.length : '–'}</strong>
         </div>
       </div>
       <section className="panel booking-calendar">
