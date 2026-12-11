@@ -5,6 +5,7 @@ import { t } from './i18n';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './hooks/useAuth';
 import { ProtectedDashboard } from './components/ProtectedDashboard';
+import { ScrollToTop } from './components/ScrollToTop';
 import { DashboardLayout } from './components/DashboardLayout';
 import { DashboardOverview } from './pages/DashboardOverview';
 import { EditorPage } from './pages/EditorPage';
@@ -28,6 +29,7 @@ export function App() {
   useSyncExternalStore(subscribe, getLanguage);
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <div className="language-toolbar">
         <LanguageSwitch />
       </div>

@@ -1421,3 +1421,13 @@ img.media-loading {
     opacity: 0.55;
   }
 }
+/* Narrow phones: keep the hero heading clear of the decorative mark and its stamps. */
+@media (max-width: 480px) {
+  .market-mini-stamp {
+    display: none;
+  }
+  .market-hero-mark {
+    top: auto;
+    bottom: -30px;
+  }
+}
