@@ -169,7 +169,7 @@ export function BookingsPage() {
               <BookingForm
                 profile={workspace.published}
                 manual
-                submitLabel="Add accepted manual booking"
+                submitLabel={t('Add accepted manual booking')}
                 submitting={busy}
                 onSubmit={async (input, schedule) => {
                   if (!data) return;
