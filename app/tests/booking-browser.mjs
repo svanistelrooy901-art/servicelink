@@ -184,6 +184,8 @@ try {
     await customer.getByRole('button', { name: 'View invoice', exact: true }).click();
     const invoice = customer.getByRole('dialog', { name: 'Invoice', exact: true });
     await invoice.getByText('Mamu Demo Studio', { exact: true }).waitFor();
+    // UAT item 6: the invoice shows the customer phone formatted, not as stored.
+    await invoice.getByText('+60 12-000 0000', { exact: true }).waitFor({ timeout: 5000 });
     await invoice.getByText(/^RM\s*37\.50$/).waitFor();
     await invoice.getByText(/^RM\s*62\.50$/).waitFor();
     await invoice.getByAltText('Business logo', { exact: true }).waitFor();
