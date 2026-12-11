@@ -13,7 +13,16 @@ import {
   SlotError,
   verifyPayment,
 } from './slots.ts';
-import { listPublic, loadWorkspace, publicProfile, writeWorkspace } from './profile.ts';
+import {
+  listPublic,
+  listPublicRows,
+  listPublicStatement,
+  loadWorkspace,
+  publicProfile,
+  publicProfileRow,
+  publicProfileStatement,
+  writeWorkspace,
+} from './profile.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -577,18 +586,40 @@ async function manualBooking(db: D1Database, ownerId: string, p: Row, now: numbe
 
 // ---------- rate limit and media ----------
 
-async function apiLimit(db: D1Database, key: unknown, limit: unknown, seconds: unknown, now: number) {
+/** The two sl_api_limit statements (prune, then count this hit), for use inside a batch. */
+function limitStatements(db: D1Database, key: unknown, limit: unknown, seconds: unknown, now: number) {
   if (typeof key !== 'string' || !hex64.test(key) || !isInt(limit, 1, 1000) || !isInt(seconds, 1, 86400)) fail('Invalid rate window.');
   const bucket = Math.floor(now / 1000 / (seconds as number));
-  const [, upsert] = await db.batch([
+  return [
     db.prepare('DELETE FROM sl_api_limits WHERE rowid IN (SELECT rowid FROM sl_api_limits WHERE expires_at < ?1 LIMIT 1000)').bind(now),
     db
       .prepare(
         'INSERT INTO sl_api_limits(key, bucket, hits, expires_at) VALUES (?1, ?2, 1, ?3) ON CONFLICT(key, bucket) DO UPDATE SET hits = hits + 1 RETURNING hits',
       )
       .bind(key, bucket, now + (seconds as number) * 2000),
-  ]);
-  return (upsert.results[0] as Row).hits <= (limit as number);
+  ];
+}
+const withinLimit = (upsert: D1Result, limit: unknown) => (upsert.results[0] as Row).hits <= (limit as number);
+
+async function apiLimit(db: D1Database, key: unknown, limit: unknown, seconds: unknown, now: number) {
+  const [, upsert] = await db.batch(limitStatements(db, key, limit, seconds, now));
+  return withinLimit(upsert, limit);
+}
+
+/**
+ * D1 only: the public profile read and its rate-limit hit in ONE batch (one round trip).
+ * Returns { allowed: false } over the limit, otherwise { allowed: true, data } with the
+ * same data sl_public_profile / sl_public_profiles return.
+ */
+async function limitedRead(
+  db: D1Database,
+  args: Row,
+  read: D1PreparedStatement,
+  shape: (result: D1Result) => unknown,
+  now: number,
+) {
+  const [, upsert, result] = await db.batch([...limitStatements(db, args.p_key, args.p_limit, args.p_seconds, now), read]);
+  return withinLimit(upsert, args.p_limit) ? { allowed: true, data: shape(result) } : { allowed: false };
 }
 
 const mediaLimits: Record<string, number> = { portrait: 135000, qr: 135000, banner: 165000, gallery: 90000 };
@@ -711,6 +742,11 @@ export function d1Rpc(db: D1Database, clock: () => number = Date.now): D1Rpc {
           return await publicProfile(db, args.p_slug);
         case 'sl_public_profiles':
           return await listPublic(db);
+        case 'sl_public_profile_limited':
+          if (typeof args.p_slug !== 'string') fail('Invalid profile link.');
+          return await limitedRead(db, args, publicProfileStatement(db, args.p_slug), (r) => publicProfileRow(r.results[0] as Row | undefined), now);
+        case 'sl_public_profiles_limited':
+          return await limitedRead(db, args, listPublicStatement(db), (r) => listPublicRows(r.results as Row[]), now);
         case 'sl_media_deleted':
           await db.prepare("DELETE FROM sl_media_assets WHERE id = ?1 AND owner_id = ?2 AND state = 'deleting'").bind(args.p_id, args.p_owner).run();
           return null;

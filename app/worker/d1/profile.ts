@@ -321,15 +321,22 @@ export async function loadWorkspace(db: D1Database, ownerId: string) {
   };
 }
 
+export const publicProfileStatement = (db: D1Database, slug: string) =>
+  db.prepare('SELECT profile, published_at FROM sl_public_profiles WHERE slug = ?1').bind(slug);
+export const publicProfileRow = (row: Row | null | undefined) =>
+  row ? { profile: parse(row.profile), publishedAt: iso(row.published_at) } : null;
+
 export async function publicProfile(db: D1Database, slug: unknown) {
   if (typeof slug !== 'string') return null;
-  const row = await db.prepare('SELECT profile, published_at FROM sl_public_profiles WHERE slug = ?1').bind(slug).first<Row>();
-  return row ? { profile: parse(row.profile), publishedAt: iso(row.published_at) } : null;
+  return publicProfileRow(await publicProfileStatement(db, slug).first<Row>());
 }
 
+export const listPublicStatement = (db: D1Database) =>
+  db.prepare('SELECT profile, published_at FROM sl_public_profiles ORDER BY published_at DESC LIMIT 100');
+export const listPublicRows = (rows: Row[]) =>
+  rows.map((r) => ({ profile: parse(r.profile), publishedAt: iso(r.published_at) }));
+
 export async function listPublic(db: D1Database) {
-  const { results } = await db
-    .prepare('SELECT profile, published_at FROM sl_public_profiles ORDER BY published_at DESC LIMIT 100')
-    .all<Row>();
-  return results.map((r) => ({ profile: parse(r.profile), publishedAt: iso(r.published_at) }));
+  const { results } = await listPublicStatement(db).all<Row>();
+  return listPublicRows(results);
 }

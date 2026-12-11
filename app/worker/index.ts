@@ -212,6 +212,12 @@ export async function authenticate(
     throw new ApiError(401, 'A provider account is required.');
   return { id: user.id, token };
 }
+async function limitKey(request: Request, env: Env, bucket: string) {
+  // Cloudflare overwrites this header at the edge; never accept a body-supplied IP/hash.
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+  return hmac(env.SL_RATE_SECRET, `${bucket}:${ip}`);
+}
+const tooMany = () => new ApiError(429, 'Too many requests. Please wait and try again.');
 async function limit(
   request: Request,
   env: Env,
@@ -220,14 +226,32 @@ async function limit(
   count: number,
   seconds: number,
 ) {
-  // Cloudflare overwrites this header at the edge; never accept a body-supplied IP/hash.
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
   const allowed = await rpc('sl_api_limit', {
-    p_key: await hmac(env.SL_RATE_SECRET, `${bucket}:${ip}`),
+    p_key: await limitKey(request, env, bucket),
     p_limit: count,
     p_seconds: seconds,
   });
-  if (!allowed) throw new ApiError(429, 'Too many requests. Please wait and try again.');
+  if (!allowed) throw tooMany();
+}
+/** D1 public profile reads: the rate-limit hit and the read run in one D1 batch. */
+async function limitedRead(
+  request: Request,
+  env: Env,
+  rpc: Rpc,
+  bucket: string,
+  count: number,
+  seconds: number,
+  name: string,
+  args: Record<string, unknown> = {},
+) {
+  const result = await rpc(name, {
+    ...args,
+    p_key: await limitKey(request, env, bucket),
+    p_limit: count,
+    p_seconds: seconds,
+  });
+  if (!result.allowed) throw tooMany();
+  return result.data;
 }
 export async function handle(
   request: Request,
@@ -282,8 +306,9 @@ export async function handle(
         return reply(await rpc('sl_profile_workspace', {}, user));
       }
       if (url.pathname === '/api/profile/list' && request.method === 'GET') {
-        await limit(request, env, rpc, 'profiles', 60, 60);
-        return reply(await rpc('sl_public_profiles', {}));
+        return reply(
+          await limitedRead(request, env, rpc, 'profiles', 60, 60, 'sl_public_profiles_limited'),
+        );
       }
       if (request.method !== 'POST') throw new ApiError(405, 'This endpoint requires POST.');
       if (url.pathname === '/api/profile/write') {
@@ -304,9 +329,16 @@ export async function handle(
       }
       if (url.pathname === '/api/profile/public') {
         const body = await readJson(request, 10000);
-        await limit(request, env, rpc, 'profile', 120, 60);
-        if (typeof body.slug !== 'string' || !/^[a-z0-9-]{3,60}$/.test(body.slug)) return reply(null);
-        return reply(await rpc('sl_public_profile', { p_slug: body.slug }));
+        if (typeof body.slug !== 'string' || !/^[a-z0-9-]{3,60}$/.test(body.slug)) {
+          // An invalid link still counts against the limit, as before.
+          await limit(request, env, rpc, 'profile', 120, 60);
+          return reply(null);
+        }
+        return reply(
+          await limitedRead(request, env, rpc, 'profile', 120, 60, 'sl_public_profile_limited', {
+            p_slug: body.slug,
+          }),
+        );
       }
       throw new ApiError(404, 'Endpoint unavailable.');
     }
