@@ -343,7 +343,7 @@ export function BookingForm({
           </label>
         </div>
         <label>
-          {t('Your name')}
+          {t(manual ? 'Customer name' : 'Your name')}
           <input
             required
             maxLength={80}

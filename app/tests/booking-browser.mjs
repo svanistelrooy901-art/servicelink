@@ -283,7 +283,7 @@ try {
     await manual.getByLabel('Preferred date', { exact: true }).fill(bookingDate);
     await manual.getByLabel('Preferred start time').selectOption('11:00');
     await manual.getByLabel('Service district / zone').selectOption('my-07-04');
-    await manual.getByLabel('Your name', { exact: true }).fill('Demo Manual Customer');
+    await manual.getByLabel('Customer name', { exact: true }).fill('Demo Manual Customer');
     await manual.getByLabel('Mobile number', { exact: true }).fill('0120000000');
     await manual
       .getByLabel('I agree to share these details with this provider to handle my booking.')

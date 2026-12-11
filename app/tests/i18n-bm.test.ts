@@ -95,6 +95,9 @@ test('approved BM wording (Mamu, 11 Dec 2026)', () => {
       'Tiada permintaan baharu buat masa ini. Permintaan pelanggan baharu akan dipaparkan di sini.',
     'No bookings in this view yet.': 'Belum ada tempahan dalam paparan ini.',
     'Add accepted manual booking': 'Terima Tempahan Manual',
+    'These invoice details save together with your availability and payment details below.':
+      'Butiran invois ini disimpan bersama ketersediaan dan maklumat bayaran anda di bawah.',
+    'Customer name': 'Nama pelanggan',
   };
   for (const [k, v] of Object.entries(approved)) assert.equal(bm[k], v, k);
 });
