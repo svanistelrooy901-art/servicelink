@@ -25,6 +25,7 @@ import {
 } from '../lib/bookingRules';
 import { formatMY } from '../i18n/format';
 import { bookingsEnabled } from '../lib/config';
+import { formatMalaysiaPhone } from '../lib/whatsappNumber';
 export function BookingsPage() {
   const { data, busy, error, feedback, refresh, run } = useBookings();
   const { workspace } = useAppStore();
@@ -44,6 +45,7 @@ export function BookingsPage() {
         <p>{t('Bookings are not enabled in this environment yet.')}</p>
       </section>
     );
+  const loaded = data !== null;
   const bookings = data?.bookings ?? [];
   const requested = bookings.filter((b) => effectiveStatus(b) === 'requested');
   const confirmed = bookings.filter((b) => effectiveStatus(b) === 'confirmed');
@@ -96,15 +98,15 @@ export function BookingsPage() {
       <div className="booking-stats">
         <div>
           <span>{t('Awaiting your reply')}</span>
-          <strong>{requested.length}</strong>
+          <strong>{loaded ? requested.length : '–'}</strong>
         </div>
         <div>
           <span>{t('Awaiting payment')}</span>
-          <strong>{awaiting.length}</strong>
+          <strong>{loaded ? awaiting.length : '–'}</strong>
         </div>
         <div>
           <span>{t('Confirmed bookings')}</span>
-          <strong>{confirmed.length}</strong>
+          <strong>{loaded ? confirmed.length : '–'}</strong>
         </div>
       </div>
       <section className="panel booking-calendar">
@@ -168,7 +170,7 @@ export function BookingsPage() {
               <BookingForm
                 profile={workspace.published}
                 manual
-                submitLabel="Add accepted manual booking"
+                submitLabel={t('Add accepted manual booking')}
                 submitting={busy}
                 onSubmit={async (input, schedule) => {
                   if (!data) return;
@@ -226,9 +228,13 @@ export function BookingsPage() {
             <CalendarDays size={27} />
             <h2>{t('Your next connection is on its way.')}</h2>
             <p>
-              {t(
-                'No bookings in this view yet. Enable booking requests in Availability and publish your profile.',
-              )}
+              {!data.settings.enabled || !workspace?.published
+                ? t(
+                    'No bookings in this view yet. Enable booking requests in Availability and publish your profile.',
+                  )
+                : filter === 'requested'
+                  ? t('No new requests right now. New customer requests will appear here.')
+                  : t('No bookings in this view yet.')}
             </p>
           </section>
         )}
@@ -288,7 +294,7 @@ function OwnerBookingCard({
       <div className="section-label">
         <div>
           <span className="eyebrow">
-            {b.reference} · {b.source === 'provider' ? 'MANUAL ENTRY' : 'CUSTOMER REQUEST'}
+            {b.reference} · {b.source === 'provider' ? t('MANUAL ENTRY') : t('CUSTOMER REQUEST')}
           </span>
           <h2>{b.service.name}</h2>
         </div>
@@ -297,7 +303,7 @@ function OwnerBookingCard({
       <div className="owner-booking-grid">
         <section>
           <h3>{b.customerName}</h3>
-          <p>{b.customerPhone}</p>
+          <p>{formatMalaysiaPhone(b.customerPhone)}</p>
           {b.customerEmail && <p>{b.customerEmail}</p>}
           {b.mode === 'event' && b.event && (
             <p className="tiny">

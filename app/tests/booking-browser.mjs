@@ -3,13 +3,16 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import QRCode from 'qrcode';
 const root = fileURLToPath(new URL('..', import.meta.url)),
   qa = fileURLToPath(new URL('../qa-output/booking/', import.meta.url));
 await mkdir(qa, { recursive: true });
 const origin = 'http://127.0.0.1:5194';
+const bmDictionary = JSON.parse(
+  await readFile(new URL('../src/i18n/bm.json', import.meta.url), 'utf8'),
+);
 const server = spawn(
   process.execPath,
   [
@@ -176,6 +179,27 @@ try {
     await owner.getByRole('button', { name: 'Accept & reserve slot', exact: true }).click();
     await owner.getByRole('status').filter({ hasText: 'Booking accepted' }).waitFor();
     checks++;
+    // UAT item 7: booking enabled + profile published, Requests tab now empty.
+    const emptyBookings = owner.locator('.empty-booking');
+    await emptyBookings
+      .getByText('No new requests right now. New customer requests will appear here.', {
+        exact: true,
+      })
+      .waitFor();
+    await owner.getByRole('button', { name: 'Bahasa Melayu', exact: true }).click();
+    await emptyBookings
+      .getByText(
+        'Tiada permintaan baharu buat masa ini. Permintaan pelanggan baharu akan dipaparkan di sini.',
+        { exact: true },
+      )
+      .waitFor();
+    assert.equal(await emptyBookings.getByText(/Aktifkan|Enable booking/).count(), 0);
+    await owner.locator('.booking-filters button').nth(1).click();
+    await owner.getByText(/PERMINTAAN PELANGGAN/).waitFor();
+    await owner.locator('.booking-filters button').nth(0).click();
+    await owner.getByRole('button', { name: 'English', exact: true }).click();
+    await emptyBookings.getByText('No new requests right now.', { exact: false }).waitFor();
+    checks += 3;
     await customer.getByRole('button', { name: 'Refresh status', exact: true }).click();
     await customer
       .getByRole('heading', { name: 'Pay the provider directly', exact: true })
@@ -184,6 +208,8 @@ try {
     await customer.getByRole('button', { name: 'View invoice', exact: true }).click();
     const invoice = customer.getByRole('dialog', { name: 'Invoice', exact: true });
     await invoice.getByText('Mamu Demo Studio', { exact: true }).waitFor();
+    // UAT item 6: the invoice shows the customer phone formatted, not as stored.
+    await invoice.getByText('+60 12-000 0000', { exact: true }).waitFor({ timeout: 5000 });
     await invoice.getByText(/^RM\s*37\.50$/).waitFor();
     await invoice.getByText(/^RM\s*62\.50$/).waitFor();
     await invoice.getByAltText('Business logo', { exact: true }).waitFor();
@@ -257,10 +283,10 @@ try {
     await manual.getByLabel('Preferred date', { exact: true }).fill(bookingDate);
     await manual.getByLabel('Preferred start time').selectOption('11:00');
     await manual.getByLabel('Service district / zone').selectOption('my-07-04');
-    await manual.getByLabel('Your name', { exact: true }).fill('Demo Manual Customer');
+    await manual.getByLabel('Customer name', { exact: true }).fill('Demo Manual Customer');
     await manual.getByLabel('Mobile number', { exact: true }).fill('0120000000');
     await manual
-      .getByLabel('I agree to share these details with this provider to handle my booking.')
+      .getByLabel('I confirm the customer agreed to this booking and these details.')
       .check();
     await manual.getByRole('button', { name: 'Add accepted manual booking', exact: true }).click();
     await owner.getByRole('status').filter({ hasText: 'Manual booking added' }).waitFor();
@@ -327,6 +353,34 @@ try {
         .getByRole('dialog', { name: 'Invoice', exact: true })
         .getByText('Four hours of event photography')
         .waitFor();
+      checks += 4;
+    }
+    if (width === 1440) {
+      // UAT item 7: other filters while enabled, then the original hint once requests are off.
+      const empty = owner.locator('.empty-booking');
+      await owner.getByRole('button', { name: 'Awaiting payment', exact: true }).click();
+      await empty.getByText('No bookings in this view yet.', { exact: true }).waitFor();
+      await owner.getByRole('button', { name: 'Bahasa Melayu', exact: true }).click();
+      await empty.getByText('Belum ada tempahan dalam paparan ini.', { exact: true }).waitFor();
+      await owner.getByRole('button', { name: 'English', exact: true }).click();
+      await owner.getByRole('link', { name: 'Availability', exact: true }).click();
+      await owner.getByLabel('Let customers request a booking').uncheck();
+      await owner
+        .getByRole('button', { name: 'Save availability & payment details', exact: true })
+        .click();
+      await owner
+        .getByRole('status')
+        .filter({ hasText: 'Availability and payment instructions saved' })
+        .waitFor();
+      await owner.getByRole('link', { name: 'Bookings', exact: true }).click();
+      const oldHint =
+        'No bookings in this view yet. Enable booking requests in Availability and publish your profile.';
+      await empty.getByText(oldHint, { exact: true }).waitFor();
+      await owner.getByRole('button', { name: 'Bahasa Melayu', exact: true }).click();
+      assert.ok(bmDictionary[oldHint]);
+      await empty.getByText(bmDictionary[oldHint], { exact: true }).waitFor();
+      assert.equal(await empty.getByText('Tiada permintaan baharu', { exact: false }).count(), 0);
+      await owner.getByRole('button', { name: 'English', exact: true }).click();
       checks += 4;
     }
     await context.close();

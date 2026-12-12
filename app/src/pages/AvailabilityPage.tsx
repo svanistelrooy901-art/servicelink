@@ -294,14 +294,14 @@ export function AvailabilityPage() {
                   )}
                 </p>
               </section>
-              <button className="btn-primary" disabled={busy || mediaBusy}>
-                {t('Save availability & payment details')}
-              </button>
               <InvoiceSettings
                 value={draft.invoice ?? undefined}
                 onChange={(invoice) => patch({ invoice })}
                 onProcessingChange={setMediaBusy}
               />
+              <button className="btn-primary" disabled={busy || mediaBusy}>
+                {t('Save availability & payment details')}
+              </button>
             </fieldset>
           </form>
           <aside className="booking-blocks">

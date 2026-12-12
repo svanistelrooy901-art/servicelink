@@ -1,4 +1,6 @@
-import { usingLocal } from './config';
+import { usingD1, usingLocal } from './config';
+import { createHttpProfileRepository } from './httpProfileRepository';
+import { getAccessToken } from './session';
 import { createLocalRepository } from './localRepository';
 import { getSupabaseClient } from './supabase';
 import { emptyWorkspace } from '../data/demo';
@@ -88,4 +90,6 @@ function supabaseRepository(): ProfileRepository {
 // Selection is explicit. A broken cloud configuration never falls back to browser data.
 export const repository: ProfileRepository = usingLocal
   ? createLocalRepository(window.localStorage)
-  : supabaseRepository();
+  : usingD1
+    ? createHttpProfileRepository(getAccessToken)
+    : supabaseRepository();

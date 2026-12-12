@@ -2,7 +2,7 @@ import { t } from '../i18n';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { getSupabaseClient } from '@/lib/supabase';
+import { exchangeRecoveryCode as exchangeCode } from '@/lib/authClient';
 import { createRecoveryGrant, recoveryCallbackCode, recoveryGrantKey } from '@/lib/recoveryGrant';
 
 let inFlightCode = '';
@@ -11,12 +11,7 @@ let inFlight: Promise<string> | null = null;
 function exchangeRecoveryCode(code: string): Promise<string> {
   if (inFlightCode === code && inFlight) return inFlight;
   inFlightCode = code;
-  inFlight = getSupabaseClient()
-    .auth.exchangeCodeForSession(code)
-    .then(({ data, error }) => {
-      if (error || !data.user) throw error ?? new Error(t('Invalid recovery session'));
-      return data.user.id;
-    });
+  inFlight = exchangeCode(code);
   return inFlight;
 }
 

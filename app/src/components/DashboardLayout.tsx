@@ -93,10 +93,12 @@ export function DashboardLayout() {
             <span className="eyebrow">{t('PROVIDER WORKSPACE')}</span>
             <span className="workspace-title">{t('Let’s make things happen.')}</span>
           </div>
-          <div className="header-status">
-            <span className={`status-dot ${store.workspace?.published ? 'live' : ''}`} />
-            {store.workspace?.published ? t('Published') : t('Draft profile')}
-          </div>
+          {store.workspace && (
+            <div className="header-status">
+              <span className={`status-dot ${store.workspace.published ? 'live' : ''}`} />
+              {store.workspace.published ? t('Published') : t('Draft profile')}
+            </div>
+          )}
           <button className="icon-btn mobile-signout" aria-label={t('Sign out')} onClick={leave}>
             <LogOut size={16} />
           </button>
