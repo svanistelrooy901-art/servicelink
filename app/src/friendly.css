@@ -555,7 +555,6 @@ textarea::placeholder {
   border-color: #eee9e1;
 }
 .market-hero {
-  background: var(--sl-peach);
   border: 1px solid #f5e1cd;
   border-radius: 22px;
 }
@@ -567,36 +566,6 @@ textarea::placeholder {
 }
 .market-hero p {
   color: #746557;
-}
-.market-hero-mark {
-  background: #f7dbbf;
-  border: 8px solid #fff8ef85;
-  color: #b18c64;
-  transform: rotate(-9deg);
-}
-.market-mini-stamp {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  background: #fffefa;
-  border: 2px solid white;
-  border-radius: 16px;
-  box-shadow: 0 4px 15px #80634310;
-}
-.stamp-book {
-  left: -21px;
-  top: 6px;
-  color: #739885;
-  transform: rotate(-8deg);
-}
-.stamp-spark {
-  right: -14px;
-  bottom: 4px;
-  color: #a28cb8;
-  transform: rotate(17deg);
 }
 .market-filters {
   border-color: var(--sl-edge);
@@ -901,10 +870,6 @@ td {
   }
   .market-hero {
     border-radius: 19px;
-  }
-  .market-hero-mark {
-    right: -47px;
-    opacity: 0.6;
   }
   .booking-stats > div {
     border-radius: 13px;
@@ -1419,17 +1384,5 @@ img.media-loading {
 @keyframes media-pulse {
   50% {
     opacity: 0.55;
-  }
-}
-/* Narrow phones: keep the hero heading clear of the decorative mark and its stamps.
-   Matches the other narrow-phone rules in this file and index.css (max-width: 680px) —
-   480px left a gap where the heading still ran into the mark (UAT retest, 11 Dec). */
-@media (max-width: 680px) {
-  .market-mini-stamp {
-    display: none;
-  }
-  .market-hero-mark {
-    top: auto;
-    bottom: -60px;
   }
 }

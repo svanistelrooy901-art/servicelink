@@ -2,7 +2,8 @@ import { t } from '../i18n';
 import { MediaImage } from '../components/MediaImage';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, MapPin, ArrowUpRight, HeartHandshake, BookOpen, Sparkles, X } from 'lucide-react';
+import { Search, MapPin, ArrowUpRight, X } from 'lucide-react';
+import marketHeroPhoto from '../assets/marketplace-hero.jpg';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { ServiceLinkBrand } from '../components/ServiceLinkBrand';
 import { repository } from '../lib/repository';
@@ -64,7 +65,7 @@ export function MarketplacePage() {
         </div>
       )}
       <main className="marketplace-main">
-        <section className="market-hero">
+        <section className="market-hero" style={{ backgroundImage: `url(${marketHeroPhoto})` }}>
           <span className="eyebrow">{t('GOOD PEOPLE. GREAT SERVICES.')}</span>
           <h1>
             {t('A little help.')}
@@ -76,15 +77,6 @@ export function MarketplacePage() {
             <br />
             {t('Across Malaysia. Around your corner.')}
           </p>
-          <span className="market-hero-mark" aria-hidden="true">
-            <HeartHandshake size={52} />
-            <span className="market-mini-stamp stamp-book">
-              <BookOpen size={23} />
-            </span>
-            <span className="market-mini-stamp stamp-spark">
-              <Sparkles size={23} />
-            </span>
-          </span>
         </section>
         <section className="market-filters" aria-label={t('Search providers')}>
           <label className="search-input">

@@ -1552,15 +1552,32 @@ select {
 }
 .market-hero {
   border-radius: 18px;
-  background: #e9edde;
+  background-color: #f3ebdd;
+  background-size: cover;
+  background-position: left center;
+  background-repeat: no-repeat;
   min-height: 290px;
   padding: 40px 44px;
   position: relative;
   overflow: hidden;
 }
+.market-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    rgba(243, 235, 221, 0.97) 0%,
+    rgba(243, 235, 221, 0.94) 30%,
+    rgba(243, 235, 221, 0.55) 46%,
+    rgba(243, 235, 221, 0) 64%
+  );
+}
 .market-hero .eyebrow {
   font-size: 8px;
   color: #92a17f;
+  position: relative;
+  z-index: 1;
 }
 .market-hero h1 {
   font-size: 44px;
@@ -1578,21 +1595,6 @@ select {
   margin-top: 17px;
   position: relative;
   z-index: 1;
-}
-.market-hero-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: absolute;
-  right: 9%;
-  top: 40px;
-  width: 190px;
-  height: 190px;
-  transform: rotate(-15deg);
-  border-radius: 50%;
-  border: 1px solid #d7dfc6;
-  background: #e1e7d0;
-  color: #afbf98;
 }
 .market-filters {
   position: relative;
@@ -2032,9 +2034,14 @@ thead th {
   .market-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .market-hero-mark {
-    right: 4%;
-    opacity: 0.6;
+  .market-hero::before {
+    background: linear-gradient(
+      to right,
+      rgba(243, 235, 221, 0.98) 0%,
+      rgba(243, 235, 221, 0.95) 38%,
+      rgba(243, 235, 221, 0.55) 55%,
+      rgba(243, 235, 221, 0) 75%
+    );
   }
   .form-grid {
     grid-template-columns: 1fr 1fr;
@@ -2458,8 +2465,17 @@ thead th {
   }
   .market-hero {
     padding: 30px 25px;
-    min-height: 280px;
+    min-height: 310px;
     border-radius: 13px;
+  }
+  .market-hero::before {
+    background: linear-gradient(
+      to right,
+      rgba(243, 235, 221, 0.98) 0%,
+      rgba(243, 235, 221, 0.97) 55%,
+      rgba(243, 235, 221, 0.6) 78%,
+      rgba(243, 235, 221, 0.1) 98%
+    );
   }
   .market-hero h1 {
     font-size: 34px;
@@ -2471,13 +2487,6 @@ thead th {
   }
   .market-hero .eyebrow {
     font-size: 6px;
-  }
-  .market-hero-mark {
-    width: 150px;
-    height: 150px;
-    right: -55px;
-    top: 80px;
-    opacity: 0.35;
   }
   .market-filters {
     padding: 19px;
