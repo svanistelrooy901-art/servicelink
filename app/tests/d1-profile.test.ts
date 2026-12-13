@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { d1Rpc, type D1Rpc } from '../worker/d1/rpc.ts';
 import { publicSnapshot } from '../src/lib/profile.ts';
 import type { ProviderProfile } from '../src/lib/types.ts';
-import { localD1 } from './d1-helper.ts';
+import { localD1, seedMembers } from './d1-helper.ts';
 import { makeupProfile, photographyProfile, ref, webp } from './fixtures/profiles.ts';
 
 const DAY = 24 * 3_600_000;
@@ -19,6 +19,8 @@ const snap = (p: Record<string, any>) => publicSnapshot(p as ProviderProfile);
 before(async () => {
   ({ db, dispose } = await localD1());
   rpc = d1Rpc(db);
+  // Publishing needs a live membership: owner() ids are confirmed accounts in their trial.
+  await seedMembers(db, Array.from({ length: 50 }, (_, i) => `profile-owner-${i + 1}`));
 });
 after(() => dispose?.());
 

@@ -9,6 +9,7 @@
 // cleanup that lands in between makes the whole batch roll back.
 import { guard, run } from './slots.ts';
 import { profilePictures, RpcError } from './rpc.ts';
+import { assertCanTakeNewWork } from './membership.ts';
 
 type Row = Record<string, any>;
 export type Geography = Map<string, Set<string>>;
@@ -234,6 +235,9 @@ export async function writeWorkspace(db: D1Database, ownerId: string, w: Workspa
   if (!['save', 'publish', 'unpublish'].includes(action as string) || typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0)
     fail('Invalid workspace action.');
   if (action !== 'unpublish' && !isObject(w.draft)) fail('A profile draft is required.');
+  // Publishing is new work: refused once the membership is past its grace period.
+  // Saving a draft and unpublishing stay open.
+  if (action === 'publish') await assertCanTakeNewWork(db, ownerId, now);
   const current = await db.prepare('SELECT revision FROM sl_workspaces WHERE user_id = ?1').bind(ownerId).first<number>('revision');
   if (action === 'unpublish' && current === null) return null;
   const publish = action === 'publish';
