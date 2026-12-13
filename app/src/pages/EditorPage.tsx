@@ -239,7 +239,9 @@ export function EditorPage({ section }: { section: 'profile' | 'services' | 'cov
                   {t('Show my WhatsApp number publicly')}
                 </label>
                 <p className="tiny">
-                  {t('Only enable this if you want customers to contact you at this number.')}
+                  {t(
+                    'Only enable this if you want customers to contact you at this number. It also turns on the payment-receipt and booking-update WhatsApp buttons on your bookings.',
+                  )}
                 </p>
               </section>
               <SocialLinksEditor value={p.social} onChange={(social) => update({ social })} />

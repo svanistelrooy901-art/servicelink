@@ -61,6 +61,14 @@ export function CustomerBookingPage() {
       setBusy(false);
     }
   }
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {
+      setError(t('Copy this page address from your browser to save the private booking link.'));
+    }
+  }
   const status = b ? effectiveStatus(b) : null;
   const canPay = status === 'accepted';
   const receipt = b ? receiptShareHref(b) : null;
@@ -93,6 +101,28 @@ export function CustomerBookingPage() {
         {!loaded && <p>{t('Loading booking…')}</p>}
         {b && status && (
           <>
+            {['requested', 'accepted'].includes(status) && (
+              <div className="save-link-banner">
+                <strong>
+                  {t(
+                    'This page is your only way to get booking updates — no email will be sent. Save or copy this link now.',
+                  )}
+                </strong>
+                <div className="save-link-actions">
+                  <button className="btn-primary" onClick={copyLink}>
+                    {copied ? t('Private link copied') : t('Copy private booking link')}
+                  </button>
+                  <a
+                    className="btn-secondary"
+                    href={`https://wa.me/?text=${encodeURIComponent(window.location.href)}`}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {t('Send link via WhatsApp')}
+                  </a>
+                </div>
+              </div>
+            )}
             <div className={`booking-status status-${status}`}>{t(statusLabel(status))}</div>
             <h2>{b.service.name}</h2>
             <p className="hint">
@@ -174,6 +204,11 @@ export function CustomerBookingPage() {
               <section className="payment-instructions">
                 <h2>{t('Pay the provider directly')}</h2>
                 <p>
+                  {t(
+                    'Pay the provider directly, then tap "I have paid" below. They’ll confirm once they’ve checked their bank account — no email will be sent, so check back on this page for the result.',
+                  )}
+                </p>
+                <p>
                   {t('Payment deadline:')} <strong>{formatMY(b.paymentDeadline!)}</strong>
                 </p>
                 {b.paymentDetails.qrPhoto && (
@@ -222,7 +257,7 @@ export function CustomerBookingPage() {
                 ) : (
                   <p className="tiny">
                     {t(
-                      'The provider has not made a WhatsApp number available. Contact them through your existing conversation to share a receipt.',
+                      'This provider hasn’t set up a WhatsApp number for receipts. You don’t need to send one — after you tap "I have paid," they’ll check their bank account and confirm it right here.',
                     )}
                   </p>
                 )}
@@ -256,23 +291,11 @@ export function CustomerBookingPage() {
             )}
             <div className="booking-customer-actions">
               <BookingInvoice booking={b} access={{ id, token }} />
-              <button
-                className="btn-secondary"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(window.location.href);
-                    setCopied(true);
-                  } catch {
-                    setError(
-                      t(
-                        'Copy this page address from your browser to save the private booking link.',
-                      ),
-                    );
-                  }
-                }}
-              >
-                {copied ? t('Private link copied') : t('Copy private booking link')}
-              </button>
+              {!['requested', 'accepted'].includes(status) && (
+                <button className="btn-secondary" onClick={copyLink}>
+                  {copied ? t('Private link copied') : t('Copy private booking link')}
+                </button>
+              )}
               {['requested', 'accepted'].includes(status) && b.paymentStatus !== 'claimed' && (
                 <button
                   disabled={busy}
