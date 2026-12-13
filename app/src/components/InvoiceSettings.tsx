@@ -32,6 +32,9 @@ export function InvoiceSettings({
           'These details apply to invoices for newly accepted bookings. The profile name is used when the business name is blank.',
         )}
       </p>
+      <p className="hint">
+        {t('These invoice details save together with your availability and payment details below.')}
+      </p>
       {Object.entries(invoiceFieldLimits).map(([key, maxLength]) => {
         const field = key as keyof typeof labels;
         const props = {
@@ -63,7 +66,7 @@ export function InvoiceSettings({
           </button>
         </div>
       )}
-      <label>
+      <label className="btn-secondary upload-label">
         {t('Upload invoice logo')}
         <input
           type="file"

@@ -1,0 +1,13 @@
+// Local-only Wrangler config for D1 tests. Never deployed; the database id is a placeholder.
+{
+  "name": "servicelink-d1-test",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "servicelink-test",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../../../d1/migrations"
+    }
+  ]
+}

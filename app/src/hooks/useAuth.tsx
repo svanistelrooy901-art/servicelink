@@ -7,14 +7,21 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { Session, User } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
 import { getSupabaseClient } from '@/lib/supabase';
+import { d1Auth, onD1SessionChange, readD1Session, type D1Session } from '@/lib/d1Auth';
 
-import { usingLocal } from '@/lib/config';
+import { usingD1, usingLocal } from '@/lib/config';
+
+/** The signed-in provider, the same shape for Supabase and D1 sign-in. */
+export interface AuthUser {
+  id: string;
+  email?: string;
+}
 
 interface AuthContextValue {
-  session: Session | null;
-  user: User | null;
+  session: Session | D1Session | null;
+  user: AuthUser | null;
   loading: boolean;
   error: string | null;
   signInWithPassword: (email: string, password: string) => Promise<void>;
@@ -25,7 +32,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | D1Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +43,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     let mounted = true;
     let authRevision = 0;
+    if (usingD1) {
+      // Restore the stored session, then confirm it with the Worker; sign-in, sign-out and
+      // other tabs update it through onD1SessionChange.
+      setSession(readD1Session());
+      const unsubscribe = onD1SessionChange((next) => {
+        if (!mounted) return;
+        authRevision += 1;
+        setSession(next);
+        setError(null);
+        setLoading(false);
+      });
+      d1Auth
+        .check()
+        .then((checked) => {
+          if (mounted && authRevision === 0) setSession(checked);
+        })
+        .catch(() => {
+          if (mounted && authRevision === 0) setError('Authentication is unavailable.');
+        })
+        .finally(() => mounted && setLoading(false));
+      return () => {
+        mounted = false;
+        unsubscribe();
+      };
+    }
     try {
       const client = getSupabaseClient();
       client.auth
@@ -82,6 +114,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     setError(null);
+    if (usingD1) {
+      await d1Auth.login(email, password);
+      return;
+    }
     const { error: signInError } = await getSupabaseClient().auth.signInWithPassword({
       email,
       password,
@@ -93,6 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const sendMagicLink = useCallback(async (email: string) => {
     setError(null);
+    // D1 sign-in has no magic links (password only).
+    if (usingD1) throw new Error('Authentication is unavailable.');
     const redirectTo = new URL(
       'auth/callback',
       `${window.location.origin}${import.meta.env.BASE_URL}`,
@@ -109,6 +147,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     setError(null);
+    if (usingD1) {
+      await d1Auth.logout();
+      setSession(null);
+      return;
+    }
     const { error: signOutError } = await getSupabaseClient().auth.signOut();
     if (signOutError) {
       throw signOutError;

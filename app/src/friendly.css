@@ -942,6 +942,7 @@ td {
   aspect-ratio: 8 / 3;
   padding: 0;
   border: 0;
+  background: var(--sl-mint);
 }
 .profile-banner-image {
   position: absolute;
@@ -1403,5 +1404,32 @@ td {
   .invoice-customer,
   .invoice-service {
     break-inside: avoid;
+  }
+}
+
+/* Private images load through the API: a soft tint stands in until (or if) they arrive. */
+img.media-loading {
+  background: var(--sl-mint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  img.media-loading:not(.media-failed) {
+    animation: media-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes media-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+/* Narrow phones: keep the hero heading clear of the decorative mark and its stamps.
+   Matches the other narrow-phone rules in this file and index.css (max-width: 680px) —
+   480px left a gap where the heading still ran into the mark (UAT retest, 11 Dec). */
+@media (max-width: 680px) {
+  .market-mini-stamp {
+    display: none;
+  }
+  .market-hero-mark {
+    top: auto;
+    bottom: -60px;
   }
 }

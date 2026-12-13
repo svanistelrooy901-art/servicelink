@@ -74,6 +74,29 @@ export function publicSnapshot(p: ProviderProfile): ProviderProfile {
     })),
   };
 }
+// Canonical JSON: object keys sorted, undefined members dropped (as JSON.stringify does).
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value).sort()) {
+      const v = (value as Record<string, unknown>)[key];
+      if (v !== undefined) out[key] = canonical(v);
+    }
+    return out;
+  }
+  return value;
+}
+/** True when publishing the draft would not change what customers see. */
+export function samePublicProfile(
+  draft: ProviderProfile,
+  published: ProviderProfile | null | undefined,
+): boolean {
+  if (!published) return false;
+  return (
+    JSON.stringify(canonical(publicSnapshot(draft))) === JSON.stringify(canonical(published))
+  );
+}
 export function validateForPublish(p: ProviderProfile): string[] {
   const errors: string[] = [];
   if (!p.name.trim() || p.name.length > 80) errors.push('Add your name (up to 80 characters).');

@@ -6,6 +6,7 @@ import { formatMY } from '../i18n/format';
 import { effectiveStatus, money, statusLabel } from '../lib/bookingRules';
 import type { BookingRecord } from '../lib/bookingTypes';
 import { MediaImage } from './MediaImage';
+import { formatMalaysiaPhone } from '../lib/whatsappNumber';
 
 export function BookingInvoice({
   booking,
@@ -103,7 +104,7 @@ export function BookingInvoice({
             <section className="invoice-customer">
               <h3>{t('Bill to')}</h3>
               <strong>{booking.customerName}</strong>
-              <p>{booking.customerPhone}</p>
+              <p>{formatMalaysiaPhone(booking.customerPhone)}</p>
               {booking.customerEmail && <p>{booking.customerEmail}</p>}
             </section>
             <section className="invoice-service">

@@ -1,5 +1,5 @@
 import { usingLocal, mediaEnabled } from './config';
-import { getSupabaseClient } from './supabase';
+import { getAccessToken } from './session';
 async function compressImage(file: File, maxDimension: number, maxLength: number): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024)
     throw new Error('Choose a JPG, PNG or WebP under 8 MB.');
@@ -39,13 +39,13 @@ async function prepare(
   const data = await compressImage(file, dimension, limit);
   if (usingLocal) return data;
   if (!mediaEnabled) throw new Error('Image uploads are not enabled yet.');
-  const { data: session } = await getSupabaseClient().auth.getSession();
-  if (!session.session) throw new Error('Sign in to upload pictures.');
+  const token = await getAccessToken();
+  if (!token) throw new Error('Sign in to upload pictures.');
   const bytes = Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0));
   const response = await fetch('/api/media/upload', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${session.session.access_token}`,
+      Authorization: `Bearer ${token}`,
       'Content-Type': 'image/webp',
       'X-SL-Media-Kind': kind,
     },

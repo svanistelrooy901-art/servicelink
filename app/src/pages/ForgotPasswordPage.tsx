@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Mail } from 'lucide-react';
 import { ServiceLinkBrand } from '@/components/ServiceLinkBrand';
-import { getSupabaseClient } from '@/lib/supabase';
+import { resetPasswordForEmail } from '@/lib/authClient';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -17,15 +17,7 @@ export function ForgotPasswordPage() {
     setSending(true);
     setError('');
     try {
-      const redirectTo = new URL(
-        'auth/recovery',
-        `${window.location.origin}${import.meta.env.BASE_URL}`,
-      ).toString();
-      const { error: requestError } = await getSupabaseClient().auth.resetPasswordForEmail(
-        email.trim(),
-        { redirectTo },
-      );
-      if (requestError) throw requestError;
+      await resetPasswordForEmail(email.trim());
       setSent(true);
     } catch {
       setError(t('Unable to send a recovery email right now. Please try again later.'));
