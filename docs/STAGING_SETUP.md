@@ -135,7 +135,7 @@ npm run staging-d1:check   # wrangler deploy --dry-run with the D1 config
 
 ### Running the deploy
 
-The workflow is `.github/workflows/sl-staging-deploy.yml` ("SL staging deploy (D1)"). It only runs when started by hand, and its job is skipped unless the run is from `feat/sl-d1-staging`. It uses the GitHub environment `servicelink-staging` for its secrets; the sender values are repository variables:
+The workflow is `.github/workflows/sl-staging-deploy.yml` ("SL staging deploy (D1)"). It only runs when started by hand, and its job is skipped unless the run is from `main` (changed from `feat/sl-d1-staging` when PR #1-#8 merged to `main`; see the one-time GitHub setup below — the environment's branch allowlist needs the same update by hand). It uses the GitHub environment `servicelink-staging` for its secrets; the sender values are repository variables:
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
@@ -147,7 +147,7 @@ The workflow is `.github/workflows/sl-staging-deploy.yml` ("SL staging deploy (D
 #### One-time GitHub setup (Mamu does this; values are pasted by hand, never committed)
 
 1. GitHub → repository **Settings** → **Environments** → **New environment** → name it `servicelink-staging`.
-2. **Deployment branches and tags** → **Selected branches and tags** → add `feat/sl-d1-staging`. Runs from any other branch then cannot read the environment's secrets.
+2. **Deployment branches and tags** → **Selected branches and tags** → add `main`. Runs from any other branch then cannot read the environment's secrets. (This was `feat/sl-d1-staging` until PR #1-#8 merged to `main`, 13 Dec 2026; update this allowlist by hand — GitHub Settings is not something Claude Code changes here. `feat/sl-d1-staging` can stay in the allowlist harmlessly, or be removed once the branch itself is deleted.)
 3. Optional: **Required reviewers** → add Mamu, so every run waits for approval before it starts.
 4. **Environment secrets** → add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `BREVO_API_KEY`.
 5. Then **Settings** → **Secrets and variables** → **Actions** → **Repository secrets** → delete the old repo-level copies of those three secrets.
@@ -157,7 +157,7 @@ The workflow already declares `environment: servicelink-staging`, so `secrets.*`
 
 After the first successful run: Cloudflare dashboard → Workers & Pages → `servicelink-staging` → **Settings** → **Variables and Secrets**. Check the secrets list and delete stale Supabase-era secrets (for example `SUPABASE_SECRET_KEY`) by hand. The D1 Worker only needs `SL_TOKEN_SECRET`, `SL_RATE_SECRET` and `BREVO_API_KEY`; the workflow never deletes secrets.
 
-To run it: GitHub → **Actions** → **SL staging deploy (D1)** → **Run workflow** → **Use workflow from: `feat/sl-d1-staging`** → **Run workflow**. GitHub only lists the workflow once the file is on `main`; the separate registration PR adds only that file, and runs from `main` do nothing because of the branch guard.
+To run it: GitHub → **Actions** → **SL staging deploy (D1)** → **Run workflow** → **Use workflow from: `main`** → **Run workflow**.
 
 What a run does, in order: `npm ci`, lint, tests, `build:staging-d1`, `staging-d1:check`, a check that the Brevo inputs exist, `wrangler d1 migrations apply servicelink-staging --remote`, looking up the workers.dev origin (masked in logs; if the lookup is not permitted it deploys once and reads the printed URL), deploy with `SL_APP_ORIGIN` and the Brevo sender as vars, then Worker secrets: `SL_TOKEN_SECRET` and `SL_RATE_SECRET` are generated only if missing (never rotated by a rerun, because rotating signs everyone out), and `BREVO_API_KEY` is set each run. If listing the existing secrets fails, the step stops before putting anything. A smoke test then requires `/api/health` 200 reporting staging with bookings and media on, `/api/profile/workspace` 401 without sign-in (both retried for a short while as the new version propagates), and `/` 200 with `X-Robots-Tag: noindex`.
 
@@ -166,3 +166,9 @@ What a run does, in order: `npm ci`, lint, tests, `build:staging-d1`, `staging-d
 - **Worker code:** Cloudflare dashboard → Workers & Pages → `servicelink-staging` → **Deployments** → roll back to the previous version.
 - **Taking it offline:** disable the workers.dev route (Settings → Domains & Routes) rather than deleting the Worker, so its D1 binding, secrets and history stay intact.
 - **Database:** D1 migrations are forward-only; never edit an applied migration. Fix forward with a new migration, or restore with D1 **Time Travel** (`wrangler d1 time-travel`) to a point before the bad change. `migrations apply` also captures a backup before applying.
+
+### Defaults (not owner decisions)
+
+Per `docs/dev-team.md`: "Mamu decided" means only what Mamu actually said, with date/time; everything else here is a default a builder picked, not something he was asked about.
+
+- **Password hashing rounds (PBKDF2-HMAC-SHA-512): 20,000, not the ~210,000 OWASP currently recommends.** Set in `app/worker/password.ts` (PR #8, commit e140530) with no written reason at the time; the likely cause is the CPU-time limit on Cloudflare's free Workers plan during the D1 migration. Found and flagged by the final pre-merge review (13 Dec 2026). Fine for staging, which holds only fictional UAT data. **Gate before any real launch:** raise the rounds (needs more Worker CPU time than the free plan allows — e.g. Workers Paid, ~USD5/month) or move to a different hashing approach, before any real user's password is stored. Old hashes at 100,000 rounds still verify and are silently upgraded to the new count on the user's next successful sign-in (`needsRehash` in `password.ts`); lowering the floor does not force existing accounts to a weaker hash, it only applies to passwords set after the change.

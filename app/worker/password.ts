@@ -3,6 +3,10 @@
 // `pbkdf2-sha512$20000$<salt b64>$<hash b64>`. Hashes from before the switch use
 // 100,000 iterations; they still verify and are rewritten at the next good sign-in
 // (see needsRehash). Any other parameter set is refused.
+//
+// 20,000 is a default, not an owner decision (chosen to fit the free Workers plan's
+// CPU-time limit) - see "Defaults (not owner decisions)" in docs/STAGING_SETUP.md.
+// Raise this before any real user's password is stored here.
 const ALGORITHM = 'pbkdf2-sha512';
 const ITERATIONS = 20_000;
 const LEGACY_ITERATIONS = 100_000;

@@ -35,7 +35,7 @@ test('workflow runs only on manual dispatch with read-only permissions', () => {
   assert.deepEqual(wf.permissions, { contents: 'read' });
   assert.deepEqual(Object.keys(wf.jobs), ['deploy']);
   assert.equal(job.permissions, undefined);
-  assert.equal(job.if, "github.ref == 'refs/heads/feat/sl-d1-staging'");
+  assert.equal(job.if, "github.ref == 'refs/heads/main'");
   assert.equal(job.environment, 'servicelink-staging');
   assert.deepEqual(wf.concurrency, { group: 'sl-staging-deploy', 'cancel-in-progress': false });
   assert.equal(job['timeout-minutes'], 20);

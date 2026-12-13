@@ -1,6 +1,7 @@
 # Manual deploy of the D1 staging Worker (servicelink-staging). Runs only when started by hand
-# from feat/sl-d1-staging; from any other branch the job is skipped. The workers.dev origin,
-# account id and secrets come from the servicelink-staging environment and are never printed.
+# from main; from any other branch the job is skipped. The workers.dev origin, account id and
+# secrets come from the servicelink-staging environment and are never printed.
+# (Ran from feat/sl-d1-staging before PR #1-#8 merged to main; see docs/STAGING_SETUP.md.)
 name: SL staging deploy (D1)
 
 on:
@@ -15,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/feat/sl-d1-staging'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: servicelink-staging
