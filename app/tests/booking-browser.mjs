@@ -80,12 +80,61 @@ try {
     await context.addInitScript(() => {
       localStorage.setItem('sl.language', 'en');
     });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
     const owner = await context.newPage();
     owner.on('pageerror', (e) => errors.push(e.message));
     const noOverflow = async (page) => {
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
+      );
+      checks++;
+    };
+    const copyLinkName = /^(Copy private booking link|Private link copied)$/;
+    const saveLinkText =
+      'This page is your only way to get booking updates — no email will be sent. Save or copy this link now.';
+    // Customer page: the save-link banner shows only while requested / accepted.
+    const expectSaveLinkBanner = async (page, shown) => {
+      const banner = page.locator('.save-link-banner');
+      if (!shown) {
+        assert.equal(await banner.count(), 0);
+        assert.equal(await page.getByText(saveLinkText, { exact: true }).count(), 0);
+        assert.equal(
+          await page
+            .getByRole('button', { name: 'Send link via WhatsApp · demo disabled', exact: true })
+            .count(),
+          0,
+        );
+        assert.equal(await page.getByRole('button', { name: copyLinkName }).count(), 1);
+        checks++;
+        return;
+      }
+      await banner.getByText(saveLinkText, { exact: true }).waitFor();
+      assert.equal(await banner.getByRole('button', { name: copyLinkName }).count(), 1);
+      // No duplicate copy button lower on the page while the banner is up.
+      assert.equal(await page.getByRole('button', { name: copyLinkName }).count(), 1);
+      // Demo mode: the self-share WhatsApp button is disabled, same as the existing receipt button.
+      assert.equal(
+        await banner
+          .getByRole('button', { name: 'Send link via WhatsApp · demo disabled', exact: true })
+          .isDisabled(),
+        true,
+      );
+      checks++;
+    };
+    // Owner card: the WhatsApp-customer button is present but disabled in demo mode, same as
+    // the existing receipt-share button. The message-building logic itself is unit-tested in
+    // whatsapp-messages.test.ts, since a disabled button has no href to check here.
+    const expectOwnerWhatsApp = async (name, reference) => {
+      const card = owner
+        .locator('.owner-booking')
+        .filter({ hasText: name })
+        .filter({ hasText: reference });
+      assert.equal(
+        await card
+          .getByRole('button', { name: 'WhatsApp customer · demo disabled', exact: true })
+          .isDisabled(),
+        true,
       );
       checks++;
     };
@@ -163,6 +212,20 @@ try {
     await customer.getByText('Awaiting provider', { exact: true }).waitFor();
     const privateUrl = customer.url();
     assert.ok(privateUrl.includes('#'));
+    const reference = (await customer.locator('h1').textContent()).trim();
+    assert.ok(reference.length > 0);
+    await expectSaveLinkBanner(customer, true);
+    await customer.evaluate(() => navigator.clipboard.writeText('clipboard-reset'));
+    await customer
+      .locator('.save-link-banner')
+      .getByRole('button', { name: 'Copy private booking link', exact: true })
+      .click();
+    await customer
+      .locator('.save-link-banner')
+      .getByRole('button', { name: 'Private link copied', exact: true })
+      .waitFor();
+    assert.equal(await customer.evaluate(() => navigator.clipboard.readText()), privateUrl);
+    checks++;
     assert.equal(
       await customer.getByRole('heading', { name: 'Pay the provider directly' }).count(),
       0,
@@ -170,6 +233,7 @@ try {
     checks++;
     await owner.getByRole('link', { name: 'Bookings', exact: true }).click();
     await owner.getByRole('heading', { name: 'Demo Guest', exact: true }).waitFor();
+    await expectOwnerWhatsApp('Demo Guest', reference);
     await owner.getByLabel('Total price (RM)', { exact: true }).fill('100');
     await owner.getByLabel('Deposit (RM)', { exact: true }).fill('125');
     await owner.getByRole('button', { name: 'Accept & reserve slot', exact: true }).click();
@@ -205,6 +269,8 @@ try {
       .getByRole('heading', { name: 'Pay the provider directly', exact: true })
       .waitFor();
     await customer.getByText('DEMO-DO-NOT-PAY', { exact: true }).waitFor();
+    await customer.getByText('Accepted · awaiting payment', { exact: true }).first().waitFor();
+    await expectSaveLinkBanner(customer, true);
     await customer.getByRole('button', { name: 'View invoice', exact: true }).click();
     const invoice = customer.getByRole('dialog', { name: 'Invoice', exact: true });
     await invoice.getByText('Mamu Demo Studio', { exact: true }).waitFor();
@@ -239,6 +305,7 @@ try {
     await owner.getByRole('button', { name: 'Refresh bookings', exact: true }).click();
     await owner.getByRole('button', { name: 'Awaiting payment', exact: true }).click();
     await owner.getByRole('heading', { name: 'Demo Guest', exact: true }).waitFor();
+    await expectOwnerWhatsApp('Demo Guest', reference);
     assert.equal(
       await owner.getByRole('button', { name: 'Verify money received', exact: true }).isDisabled(),
       true,
@@ -261,6 +328,7 @@ try {
     await owner.getByRole('status').filter({ hasText: 'manually verified' }).waitFor();
     await owner.getByRole('button', { name: 'Confirmed', exact: true }).click();
     await owner.getByRole('heading', { name: 'Demo Guest', exact: true }).waitFor();
+    await expectOwnerWhatsApp('Demo Guest', reference);
     // UAT #16: once confirmed, the stale payment deadline no longer shows.
     assert.equal(
       await owner
@@ -280,6 +348,17 @@ try {
       await owner.screenshot({ path: `${qa}mobile-bookings-420.png`, fullPage: true });
     await customer.getByRole('button', { name: 'Refresh status', exact: true }).click();
     await customer.getByText('Manual payment · provider verified', { exact: true }).waitFor();
+    checks++;
+    // Confirmed: banner gone; the single remaining copy button still copies the private link.
+    await expectSaveLinkBanner(customer, false);
+    await customer.reload();
+    await customer.getByText('Manual payment · provider verified', { exact: true }).waitFor();
+    await expectSaveLinkBanner(customer, false);
+    await customer.evaluate(() => navigator.clipboard.writeText('clipboard-reset'));
+    await customer.getByRole('button', { name: 'Copy private booking link', exact: true }).click();
+    await customer.getByRole('button', { name: 'Private link copied', exact: true }).waitFor();
+    assert.equal(customer.url(), privateUrl);
+    assert.equal(await customer.evaluate(() => navigator.clipboard.readText()), privateUrl);
     checks++;
     const invalid = await context.newPage();
     await invalid.goto(privateUrl.split('#')[0] + '#' + '0'.repeat(64));
@@ -402,6 +481,34 @@ try {
       assert.equal(await empty.getByText('Tiada permintaan baharu', { exact: false }).count(), 0);
       await owner.getByRole('button', { name: 'English', exact: true }).click();
       checks += 4;
+    }
+    if (width === 420) {
+      // Owner WhatsApp message uses the live status: an accepted booking past its deadline reads as expired.
+      await customer.goto(`${origin}/p/aina-demo/book`);
+      await customer.getByLabel('Preferred date', { exact: true }).fill(bookingDate);
+      await customer.getByLabel('Preferred start time').selectOption('11:00');
+      await customer.getByLabel('Service district / zone').selectOption('my-07-04');
+      await customer.getByLabel('Your name', { exact: true }).fill('Demo Late Guest');
+      await customer.getByLabel('Mobile number', { exact: true }).fill('0120000000');
+      await customer
+        .getByLabel('I agree to share these details with this provider to handle my booking.')
+        .check();
+      await customer.getByRole('button', { name: 'Send booking request', exact: true }).click();
+      await customer.getByText('Awaiting provider', { exact: true }).waitFor();
+      const lateReference = (await customer.locator('h1').textContent()).trim();
+      await owner.getByRole('button', { name: 'Refresh bookings', exact: true }).click();
+      await owner.getByRole('button', { name: 'Requests', exact: true }).click();
+      const lateCard = owner.locator('.owner-booking').filter({ hasText: 'Demo Late Guest' });
+      await lateCard.getByLabel('Total price (RM)', { exact: true }).fill('100');
+      await lateCard.getByLabel('Deposit (RM)', { exact: true }).fill('30');
+      await lateCard.getByLabel('Payment deadline (MYT)').fill(deadline);
+      await lateCard.getByRole('button', { name: 'Accept & reserve slot', exact: true }).click();
+      await owner.getByRole('status').filter({ hasText: 'Booking accepted' }).waitFor();
+      // No reload: the stored status stays 'accepted', so only the live (effective) status says expired.
+      await owner.clock.setFixedTime(new Date(Date.parse(`${deadline}:00+08:00`) + 3600000));
+      await owner.getByRole('button', { name: 'All bookings', exact: true }).click();
+      await owner.getByRole('heading', { name: 'Demo Late Guest', exact: true }).waitFor();
+      await expectOwnerWhatsApp('Demo Late Guest', lateReference);
     }
     await context.close();
   }

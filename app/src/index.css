@@ -2855,6 +2855,25 @@ textarea {
 .booking-blocks > .booking-notice {
   margin-top: 20px;
 }
+.save-link-banner {
+  background: #fff4dd;
+  border: 2px solid #f0c04a;
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin: 0 0 20px;
+  color: #6b5020;
+}
+.save-link-banner strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 15px;
+}
+.save-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .weekly-hours {
   display: grid;
   gap: 10px;
@@ -3138,6 +3157,9 @@ textarea {
   margin-top: 17px;
   min-height: 35px;
   text-decoration: underline;
+}
+.whatsapp-customer-btn {
+  margin-top: 12px;
 }
 .booking-amount {
   display: block;
@@ -3428,6 +3450,16 @@ textarea {
   .booking-notice {
     font-size: 11px;
     padding: 13px;
+  }
+  .save-link-banner strong {
+    font-size: 13px;
+  }
+  .save-link-actions {
+    flex-direction: column;
+  }
+  .save-link-actions .btn-primary,
+  .save-link-actions .btn-secondary {
+    width: 100%;
   }
   .booking-summary dt,
   .booking-summary dd {

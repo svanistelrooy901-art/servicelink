@@ -24,7 +24,7 @@ import {
   effectiveStatus,
 } from '../lib/bookingRules';
 import { formatMY } from '../i18n/format';
-import { bookingsEnabled } from '../lib/config';
+import { bookingsEnabled, usingLocal } from '../lib/config';
 import { formatMalaysiaPhone } from '../lib/whatsappNumber';
 export function BookingsPage() {
   const { data, busy, error, feedback, refresh, run } = useBookings();
@@ -242,6 +242,14 @@ export function BookingsPage() {
     </>
   );
 }
+function customerStatusWhatsAppHref(b: BookingRecord): string | null {
+  if (!b.customerPhone) return null;
+  const message = t(
+    'Hi {name}, your booking {reference} status is now: {status}. Please check the private link we gave you when you booked for details.',
+    { name: b.customerName, reference: b.reference, status: t(statusLabel(effectiveStatus(b))) },
+  );
+  return `https://wa.me/${b.customerPhone}?text=${encodeURIComponent(message)}`;
+}
 function OwnerBookingCard({
   booking: b,
   busy,
@@ -274,6 +282,7 @@ function OwnerBookingCard({
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState('');
   const status = effectiveStatus(b);
+  const customerWhatsApp = customerStatusWhatsAppHref(b);
   async function accept() {
     setError('');
     try {
@@ -340,6 +349,21 @@ function OwnerBookingCard({
               <ExternalLink size={13} />
             </Link>
           )}
+          {customerWhatsApp &&
+            (usingLocal ? (
+              <button disabled className="btn-secondary whatsapp-customer-btn">
+                {t('WhatsApp customer · demo disabled')}
+              </button>
+            ) : (
+              <a
+                className="btn-secondary whatsapp-customer-btn"
+                href={customerWhatsApp}
+                rel="noreferrer"
+                target="_blank"
+              >
+                {t('WhatsApp customer')}
+              </a>
+            ))}
         </section>
         <section>
           <p className="payment-state">{t(paymentLabel(b.paymentStatus))}</p>
