@@ -360,7 +360,7 @@ function OwnerBookingCard({
             </>
           )}
           <BookingInvoice booking={b} />
-          {b.paymentDeadline && (
+          {b.paymentDeadline && status !== 'confirmed' && status !== 'completed' && (
             <p className="tiny">
               {t('Deadline:')} {formatMY(b.paymentDeadline)}
             </p>

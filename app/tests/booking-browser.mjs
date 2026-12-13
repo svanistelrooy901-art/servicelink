@@ -244,6 +244,16 @@ try {
       true,
     );
     checks++;
+    // UAT #16: while awaiting payment, the card still shows the payment deadline.
+    assert.equal(
+      await owner
+        .locator('.owner-booking')
+        .filter({ hasText: 'Demo Guest' })
+        .getByText('Deadline:', { exact: false })
+        .count(),
+      1,
+    );
+    checks++;
     await owner
       .getByLabel('I checked my bank / wallet and the full amount due has arrived.')
       .check();
@@ -251,6 +261,16 @@ try {
     await owner.getByRole('status').filter({ hasText: 'manually verified' }).waitFor();
     await owner.getByRole('button', { name: 'Confirmed', exact: true }).click();
     await owner.getByRole('heading', { name: 'Demo Guest', exact: true }).waitFor();
+    // UAT #16: once confirmed, the stale payment deadline no longer shows.
+    assert.equal(
+      await owner
+        .locator('.owner-booking')
+        .filter({ hasText: 'Demo Guest' })
+        .getByText('Deadline:', { exact: false })
+        .count(),
+      0,
+    );
+    checks++;
     await owner.getByLabel('View date', { exact: true }).fill(bookingDate);
     await noOverflow(owner);
     await owner.evaluate(() => scrollTo(0, 0));
