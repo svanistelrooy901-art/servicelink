@@ -100,7 +100,9 @@ try {
         assert.equal(await banner.count(), 0);
         assert.equal(await page.getByText(saveLinkText, { exact: true }).count(), 0);
         assert.equal(
-          await page.getByRole('link', { name: 'Send link via WhatsApp', exact: true }).count(),
+          await page
+            .getByRole('button', { name: 'Send link via WhatsApp · demo disabled', exact: true })
+            .count(),
           0,
         );
         assert.equal(await page.getByRole('button', { name: copyLinkName }).count(), 1);
@@ -111,34 +113,29 @@ try {
       assert.equal(await banner.getByRole('button', { name: copyLinkName }).count(), 1);
       // No duplicate copy button lower on the page while the banner is up.
       assert.equal(await page.getByRole('button', { name: copyLinkName }).count(), 1);
-      const wa = banner.getByRole('link', { name: 'Send link via WhatsApp', exact: true });
-      const href = await wa.getAttribute('href');
-      assert.ok(href.startsWith('https://wa.me/?text='), href);
-      assert.equal(href, `https://wa.me/?text=${encodeURIComponent(page.url())}`);
-      assert.equal(new URL(href).searchParams.get('text'), page.url());
-      assert.ok(page.url().includes('#'));
-      assert.equal(await wa.getAttribute('target'), '_blank');
-      assert.match(await wa.getAttribute('rel'), /noreferrer/);
+      // Demo mode: the self-share WhatsApp button is disabled, same as the existing receipt button.
+      assert.equal(
+        await banner
+          .getByRole('button', { name: 'Send link via WhatsApp · demo disabled', exact: true })
+          .isDisabled(),
+        true,
+      );
       checks++;
     };
-    // Owner card: click-to-chat with the customer's normalised number and a status message.
-    const expectOwnerWhatsApp = async (name, reference, statusText) => {
+    // Owner card: the WhatsApp-customer button is present but disabled in demo mode, same as
+    // the existing receipt-share button. The message-building logic itself is unit-tested in
+    // whatsapp-messages.test.ts, since a disabled button has no href to check here.
+    const expectOwnerWhatsApp = async (name, reference) => {
       const card = owner
         .locator('.owner-booking')
         .filter({ hasText: name })
         .filter({ hasText: reference });
-      const wa = card.getByRole('link', { name: 'WhatsApp customer', exact: true });
-      assert.equal(await wa.count(), 1);
-      const href = await wa.getAttribute('href');
-      assert.match(href, /^https:\/\/wa\.me\/\d+\?text=/);
-      const url = new URL(href);
-      assert.equal(url.pathname, '/60120000000');
-      const text = url.searchParams.get('text');
-      assert.ok(text.includes(reference), text);
-      assert.ok(text.includes(name), text);
-      assert.ok(text.includes(statusText), text);
-      assert.equal(await wa.getAttribute('target'), '_blank');
-      assert.match(await wa.getAttribute('rel'), /noreferrer/);
+      assert.equal(
+        await card
+          .getByRole('button', { name: 'WhatsApp customer · demo disabled', exact: true })
+          .isDisabled(),
+        true,
+      );
       checks++;
     };
     await owner.goto(`${origin}/login`);
@@ -236,7 +233,7 @@ try {
     checks++;
     await owner.getByRole('link', { name: 'Bookings', exact: true }).click();
     await owner.getByRole('heading', { name: 'Demo Guest', exact: true }).waitFor();
-    await expectOwnerWhatsApp('Demo Guest', reference, 'Awaiting provider');
+    await expectOwnerWhatsApp('Demo Guest', reference);
     await owner.getByLabel('Total price (RM)', { exact: true }).fill('100');
     await owner.getByLabel('Deposit (RM)', { exact: true }).fill('125');
     await owner.getByRole('button', { name: 'Accept & reserve slot', exact: true }).click();
@@ -308,7 +305,7 @@ try {
     await owner.getByRole('button', { name: 'Refresh bookings', exact: true }).click();
     await owner.getByRole('button', { name: 'Awaiting payment', exact: true }).click();
     await owner.getByRole('heading', { name: 'Demo Guest', exact: true }).waitFor();
-    await expectOwnerWhatsApp('Demo Guest', reference, 'Accepted · awaiting payment');
+    await expectOwnerWhatsApp('Demo Guest', reference);
     assert.equal(
       await owner.getByRole('button', { name: 'Verify money received', exact: true }).isDisabled(),
       true,
@@ -331,7 +328,7 @@ try {
     await owner.getByRole('status').filter({ hasText: 'manually verified' }).waitFor();
     await owner.getByRole('button', { name: 'Confirmed', exact: true }).click();
     await owner.getByRole('heading', { name: 'Demo Guest', exact: true }).waitFor();
-    await expectOwnerWhatsApp('Demo Guest', reference, 'Confirmed');
+    await expectOwnerWhatsApp('Demo Guest', reference);
     // UAT #16: once confirmed, the stale payment deadline no longer shows.
     assert.equal(
       await owner
@@ -511,7 +508,7 @@ try {
       await owner.clock.setFixedTime(new Date(Date.parse(`${deadline}:00+08:00`) + 3600000));
       await owner.getByRole('button', { name: 'All bookings', exact: true }).click();
       await owner.getByRole('heading', { name: 'Demo Late Guest', exact: true }).waitFor();
-      await expectOwnerWhatsApp('Demo Late Guest', lateReference, 'Payment window expired');
+      await expectOwnerWhatsApp('Demo Late Guest', lateReference);
     }
     await context.close();
   }

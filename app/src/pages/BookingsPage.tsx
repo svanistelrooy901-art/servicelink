@@ -24,7 +24,7 @@ import {
   effectiveStatus,
 } from '../lib/bookingRules';
 import { formatMY } from '../i18n/format';
-import { bookingsEnabled } from '../lib/config';
+import { bookingsEnabled, usingLocal } from '../lib/config';
 import { formatMalaysiaPhone } from '../lib/whatsappNumber';
 export function BookingsPage() {
   const { data, busy, error, feedback, refresh, run } = useBookings();
@@ -349,16 +349,21 @@ function OwnerBookingCard({
               <ExternalLink size={13} />
             </Link>
           )}
-          {customerWhatsApp && (
-            <a
-              className="btn-secondary whatsapp-customer-btn"
-              href={customerWhatsApp}
-              rel="noreferrer"
-              target="_blank"
-            >
-              {t('WhatsApp customer')}
-            </a>
-          )}
+          {customerWhatsApp &&
+            (usingLocal ? (
+              <button disabled className="btn-secondary whatsapp-customer-btn">
+                {t('WhatsApp customer · demo disabled')}
+              </button>
+            ) : (
+              <a
+                className="btn-secondary whatsapp-customer-btn"
+                href={customerWhatsApp}
+                rel="noreferrer"
+                target="_blank"
+              >
+                {t('WhatsApp customer')}
+              </a>
+            ))}
         </section>
         <section>
           <p className="payment-state">{t(paymentLabel(b.paymentStatus))}</p>

@@ -112,14 +112,20 @@ export function CustomerBookingPage() {
                   <button className="btn-primary" onClick={copyLink}>
                     {copied ? t('Private link copied') : t('Copy private booking link')}
                   </button>
-                  <a
-                    className="btn-secondary"
-                    href={`https://wa.me/?text=${encodeURIComponent(window.location.href)}`}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    {t('Send link via WhatsApp')}
-                  </a>
+                  {usingLocal ? (
+                    <button disabled className="btn-secondary">
+                      {t('Send link via WhatsApp · demo disabled')}
+                    </button>
+                  ) : (
+                    <a
+                      className="btn-secondary"
+                      href={`https://wa.me/?text=${encodeURIComponent(window.location.href)}`}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      {t('Send link via WhatsApp')}
+                    </a>
+                  )}
                 </div>
               </div>
             )}
