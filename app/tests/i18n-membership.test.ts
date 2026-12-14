@@ -1,5 +1,5 @@
-// Membership wording (EN + BM) approved for phase 2, relayed by the lead on 14 Dec 2026.
-// Pins every pair so a later edit cannot drift from the approved text.
+// Approved membership wording (EN + BM), 14 Dec 2026. Pins every pair so a later edit
+// cannot drift from the approved text.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,19 +29,19 @@ const approved: Record<string, string> = {
     'WhatsApp kami — bayar RM29.70 untuk 3 bulan · demo dinyahaktifkan',
   'WhatsApp us — pay RM99 for 1 year · demo disabled':
     'WhatsApp kami — bayar RM99 untuk 1 tahun · demo dinyahaktifkan',
-  "Hi, I'd like to pay for my ServiceLink membership. Name: {name}. Reference: {reference}. Amount: RM{amount}.":
-    'Hai, saya nak bayar keahlian ServiceLink saya. Nama: {name}. Rujukan: {reference}. Jumlah: RM{amount}.',
+  "Hi, I'd like to pay for my Service Link membership. Name: {name}. Reference: {reference}. Amount: RM{amount}.":
+    'Hai, saya nak bayar keahlian Service Link saya. Nama: {name}. Rujukan: {reference}. Jumlah: RM{amount}.',
   'One plan. All MVP features. 45-day free trial for new providers.':
-    'Satu pelan. Semua ciri MVP. 45 hari percubaan percuma untuk penyedia baharu.',
+    'Satu pelan. Semua ciri disertakan. 45 hari percubaan percuma untuk penyedia baharu.',
   'RM49 for your first year': 'RM49 untuk tahun pertama anda',
   'Renew at RM29.70 every 3 months, or RM99 a year — whichever suits you.':
     'Perbaharui pada RM29.70 setiap 3 bulan, atau RM99 setahun — ikut kesesuaian anda.',
   'Pay us directly by bank transfer or QR — no card needed to start your trial.':
     'Bayar terus melalui pindahan bank atau QR — tiada kad diperlukan untuk mula percubaan anda.',
-  'Your 45-day trial starts the moment you sign up.':
-    'Percubaan 45 hari anda bermula sebaik sahaja anda mendaftar.',
-  'Your ServiceLink membership has expired. Renew to accept new bookings or publish your profile.':
-    'Keahlian ServiceLink anda telah tamat. Perbaharui untuk terima tempahan baharu atau terbitkan profil.',
+  'Your 45-day trial starts once you confirm your email.':
+    'Percubaan 45 hari anda bermula sebaik sahaja anda mengesahkan emel anda.',
+  'Your Service Link membership has expired. Renew to accept new bookings or publish your profile.':
+    'Keahlian Service Link anda telah tamat. Perbaharui untuk terima tempahan baharu atau terbitkan profil.',
   "This provider isn't accepting new bookings right now. Please check back later.":
     'Penyedia servis ini tidak menerima tempahan baharu buat masa ini. Sila semak semula kemudian.',
   'Provider memberships': 'Keahlian penyedia',
@@ -53,6 +53,9 @@ const approved: Record<string, string> = {
   'Grant {months} months to {name}? New access until: {date}.':
     'Beri {months} bulan kepada {name}? Akses baharu sehingga: {date}.',
   "You don't have access to this page.": 'Anda tiada akses ke halaman ini.',
+  'Free trial': 'Percubaan percuma',
+  Active: 'Aktif',
+  'Renew soon': 'Perbaharui tidak lama lagi',
   Expired: 'Tamat tempoh',
 };
 

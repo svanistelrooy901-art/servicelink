@@ -8,7 +8,7 @@ import { usingLocal } from '../lib/config';
 import { loadMembershipQr, ringgit, type MembershipDates } from '../lib/membershipClient';
 import { whatsappMessageHref, type PaymentOption } from '../lib/membershipRules';
 
-/** Status badge (approved wording, 14 Dec 2026). An unconfirmed account reads as expired. */
+/** Status badge, approved wording. An unconfirmed account reads as expired. */
 export function membershipBadge(status: MembershipDates['status']) {
   if (status === 'trial') return t('Free trial');
   if (status === 'active') return t('Active');
@@ -119,7 +119,7 @@ export function MembershipPanel() {
           const href = whatsappMessageHref(
             pay.whatsapp,
             t(
-              "Hi, I'd like to pay for my ServiceLink membership. Name: {name}. Reference: {reference}. Amount: RM{amount}.",
+              "Hi, I'd like to pay for my Service Link membership. Name: {name}. Reference: {reference}. Amount: RM{amount}.",
               { name, reference: m.reference, amount: ringgit(option.cents) },
             ),
           );

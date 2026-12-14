@@ -20,13 +20,9 @@ const sourceFiles = (dir: string): string[] =>
 const figures = (s: string) =>
   (s.match(/RM\s?\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g) ?? []).map((f) => f.replace(/\s/g, '')).sort();
 
-// The one exception: the plan tagline, whose BM ("Semua ciri MVP") was approved verbatim
-// with the membership wording (relayed by the lead, 14 Dec 2026).
-const approvedJargon = ['One plan. All MVP features. 45-day free trial for new providers.'];
-
 test('no BM value keeps MVP / gateway / membership / headline wording', () => {
-  const offenders = Object.entries(bm).filter(
-    ([k, v]) => !approvedJargon.includes(k) && /\b(MVP|gateway|membership|headline)\b/i.test(v),
+  const offenders = Object.entries(bm).filter(([, v]) =>
+    /\b(MVP|gateway|membership|headline)\b/i.test(v),
   );
   assert.deepEqual(offenders, []);
 });
@@ -66,7 +62,7 @@ test('plan pricing lines keep their figures (snapshot)', () => {
       'RM29.70',
       'RM99',
     ],
-    'Your 45-day trial starts the moment you sign up.': ['45'],
+    'Your 45-day trial starts once you confirm your email.': ['45'],
     'WhatsApp us — pay RM49 for 1 year': ['1', 'RM49'],
     'WhatsApp us — pay RM29.70 for 3 months': ['3', 'RM29.70'],
     'WhatsApp us — pay RM99 for 1 year': ['1', 'RM99'],

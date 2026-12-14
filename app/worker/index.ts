@@ -146,7 +146,7 @@ const safeMessages = [
 ];
 /** Approved wording (14 Dec 2026) for a provider whose membership is past its grace period. */
 const membershipMessages = [
-  'Your ServiceLink membership has expired. Renew to accept new bookings or publish your profile.',
+  'Your Service Link membership has expired. Renew to accept new bookings or publish your profile.',
 ];
 /**
  * Stable error codes and their HTTP status. MEMBERSHIP_LAPSED reaches providers, so it is

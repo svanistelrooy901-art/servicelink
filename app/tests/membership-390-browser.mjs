@@ -193,6 +193,10 @@ try {
   await signIn(provider, 'member@example.invalid', 'member-password');
   await panel(provider).getByText('Percubaan percuma anda tamat pada', { exact: false }).waitFor();
   assert.ok(await panel(provider).locator('.membership-badge.status-trial').isVisible());
+  assert.equal(
+    (await panel(provider).locator('.membership-badge').innerText()).trim(),
+    'Percubaan percuma',
+  );
   const trialText = await panel(provider).innerText();
   for (const s of [
     'Perbaharui keahlian anda',
@@ -215,7 +219,7 @@ try {
   assert.ok(firstHref.startsWith('https://wa.me/60120000000?text='), firstHref);
   assert.equal(
     waText(firstHref),
-    `Hai, saya nak bayar keahlian ServiceLink saya. Nama: ${profile.name}. Rujukan: ${reference}. Jumlah: RM49.`,
+    `Hai, saya nak bayar keahlian Service Link saya. Nama: ${profile.name}. Rujukan: ${reference}. Jumlah: RM49.`,
   );
   assert.ok(!/RM9\.90|14 hari/.test(await provider.locator('body').innerText()));
   assert.equal(await provider.getByRole('link', { name: 'Keahlian penyedia' }).count(), 0);
@@ -253,7 +257,7 @@ try {
     .getByRole('alert')
     .filter({
       hasText:
-        'Keahlian ServiceLink anda telah tamat. Perbaharui untuk terima tempahan baharu atau terbitkan profil.',
+        'Keahlian Service Link anda telah tamat. Perbaharui untuk terima tempahan baharu atau terbitkan profil.',
     })
     .waitFor();
   await fits(provider, 'preview (publish refused)');
@@ -310,6 +314,7 @@ try {
   // 5. Provider is active again with renewal options; customers can book again.
   await provider.goto(`${origin}/dashboard`);
   await panel(provider).getByText('Keahlian anda aktif sehingga', { exact: false }).waitFor();
+  assert.equal((await panel(provider).locator('.membership-badge').innerText()).trim(), 'Aktif');
   const renewals = (await payLinks(provider).allInnerTexts()).map((s) => s.trim());
   assert.deepEqual(renewals, [
     'WhatsApp kami — bayar RM29.70 untuk 3 bulan',
@@ -326,7 +331,7 @@ try {
   const enHref = await payLinks(provider).first().getAttribute('href');
   assert.equal(
     waText(enHref),
-    `Hi, I'd like to pay for my ServiceLink membership. Name: ${profile.name}. Reference: ${reference}. Amount: RM29.70.`,
+    `Hi, I'd like to pay for my Service Link membership. Name: ${profile.name}. Reference: ${reference}. Amount: RM29.70.`,
   );
   checks++;
 

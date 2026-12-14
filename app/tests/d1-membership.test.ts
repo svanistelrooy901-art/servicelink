@@ -20,7 +20,7 @@ const DAY = 24 * HOUR;
 const MYT = 8 * HOUR;
 const LAPSED = 'MEMBERSHIP_LAPSED';
 const LAPSED_TEXT =
-  'Your ServiceLink membership has expired. Renew to accept new bookings or publish your profile.';
+  'Your Service Link membership has expired. Renew to accept new bookings or publish your profile.';
 const NOT_ACCEPTING =
   "This provider isn't accepting new bookings right now. Please check back later.";
 let db: D1Database;

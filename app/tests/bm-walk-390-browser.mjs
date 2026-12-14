@@ -124,26 +124,22 @@ function watch(page) {
 }
 
 // Banned English product words must not be visible anywhere in the BM UI (text or labels).
-// The one exception is the plan tagline, approved verbatim with "MVP" (14 Dec 2026).
 const BANNED = /\b(MVP|gateway|membership|headline)\b|CUSTOMER REQUEST|MANUAL ENTRY/i;
-const APPROVED_TAGLINE_BM =
-  'Satu pelan. Semua ciri MVP. 45 hari percubaan percuma untuk penyedia baharu.';
+const TAGLINE_BM =
+  'Satu pelan. Semua ciri disertakan. 45 hari percubaan percuma untuk penyedia baharu.';
 async function noEnglishJargon(page, where) {
-  const leaks = await page.evaluate(
-    ([re, allowed]) => {
-      const rx = new RegExp(re, 'i');
-      const out = [];
-      const text = document.body.innerText.split(allowed).join('');
-      if (rx.test(text)) out.push('text: ' + text.match(rx)[0]);
-      for (const el of document.querySelectorAll('[placeholder],[aria-label],[title],[alt]'))
-        for (const a of ['placeholder', 'aria-label', 'title', 'alt']) {
-          const v = el.getAttribute(a);
-          if (v && rx.test(v)) out.push(`${a}: ${v}`);
-        }
-      return out;
-    },
-    [BANNED.source, APPROVED_TAGLINE_BM],
-  );
+  const leaks = await page.evaluate((re) => {
+    const rx = new RegExp(re, 'i');
+    const out = [];
+    const text = document.body.innerText;
+    if (rx.test(text)) out.push('text: ' + text.match(rx)[0]);
+    for (const el of document.querySelectorAll('[placeholder],[aria-label],[title],[alt]'))
+      for (const a of ['placeholder', 'aria-label', 'title', 'alt']) {
+        const v = el.getAttribute(a);
+        if (v && rx.test(v)) out.push(`${a}: ${v}`);
+      }
+    return out;
+  }, BANNED.source);
   assert.deepEqual(leaks, [], `English jargon visible on ${where}`);
   assert.equal(await page.locator('html').getAttribute('lang'), 'ms', `BM active on ${where}`);
   assert.ok(
@@ -196,13 +192,13 @@ try {
 
   // Signup (BM, 390px): approved wording, pricing figures unchanged.
   await owner.goto(`${origin}/signup`);
-  await owner.getByText(APPROVED_TAGLINE_BM, { exact: true }).waitFor();
+  await owner.getByText(TAGLINE_BM, { exact: true }).waitFor();
   const signupText = await owner.locator('body').innerText();
   for (const s of [
     'RM49 untuk tahun pertama anda',
     'Perbaharui pada RM29.70 setiap 3 bulan, atau RM99 setahun — ikut kesesuaian anda.',
     'Bayar terus melalui pindahan bank atau QR — tiada kad diperlukan untuk mula percubaan anda.',
-    'Percubaan 45 hari anda bermula sebaik sahaja anda mendaftar.',
+    'Percubaan 45 hari anda bermula sebaik sahaja anda mengesahkan emel anda.',
   ])
     assert.ok(signupText.includes(s), s);
   assert.ok(!/RM9\.90|14 hari/.test(signupText), 'superseded offers are gone');
