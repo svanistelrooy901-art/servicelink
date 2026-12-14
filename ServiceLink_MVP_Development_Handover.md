@@ -33,33 +33,36 @@ Two main customer journeys:
 
 A provider's profile and marketplace listing should use the same underlying service, coverage and credibility data.
 
-## 3. Commercial model — latest confirmed decision
+## 3. Commercial model — latest confirmed decision (13 Dec 2026)
 
-There is **one Service Link version with all MVP features**.
+There is **one Service Link version with all MVP features**. No separate paid tiers, and the trial has every feature too.
 
-| Billing choice | Price |
-| --- | --- |
-| Monthly | **RM9.90 per month**, paid monthly |
-| Annual, first year | **RM49**, paid for the first 12 months |
-| Annual renewal | **RM99 per year**, starting with the second annual year |
-| Free trial | **14 days** |
+| Billing choice | Price | Notes |
+| --- | --- | --- |
+| Free trial | **45 days**, no card required | First-time providers only (checked by signup email). Full features. |
+| First year (first-time only) | **RM49**, paid once for 12 months | Not a recurring plan; this is the one-time introductory price. |
+| Renewal, quarterly | **RM29.70** per 3 months | RM9.90 × 3. There is no standalone monthly plan — RM9.90 only appears as this quarterly calculation. |
+| Renewal, yearly | **RM99** per 12 months | About 2 months cheaper than four quarterly renewals. |
 
-The introductory annual price is RM49, not RM49.90. Show both the first-year price and the RM99 annual renewal price clearly before purchase.
+**This replaces the earlier 14-day trial and the earlier RM9.90-per-month standalone billing choice.** Those are superseded; do not implement them. It also replaces the still-earlier brainstorm proposals of RM49.90 lifetime, and lifetime plus an RM9.90 gateway add-on — do not implement those either.
 
-**This replaces the earlier brainstorm proposals of RM49.90 lifetime, and lifetime plus an RM9.90 gateway add-on.** Do not implement those superseded offers.
+**No payment gateway for Service Link membership.** Payment is manual only: the provider transfers to Mamu's own bank account or QR, then contacts Mamu directly on WhatsApp with proof of payment. There is no in-app payment claim, checkout or automatic verification for membership — Mamu checks the WhatsApp message personally and grants access by hand from an internal admin page (grant +3 months for a quarterly payment, or +12 months for a yearly or first-time payment).
 
-Payment-gateway functionality is included in the single plan, but using or connecting a gateway is optional. A freelancer can operate through QR/manual payment alone and connect an available supported gateway later without buying a different Service Link tier.
+This is separate from section 7's optional payment gateway for **booking** payments (customer paying a provider for a service) — that stays as already described there and is unaffected by this section.
 
-Gateway transaction charges are separate from the SL membership price. The selected gateway, merchant arrangement and who bears charges still need to be decided.
+Mamu's bank details, QR image and WhatsApp number are configuration, not code: they are set directly in Cloudflare (Worker secrets / R2), never committed to this public repo and never hardcoded in source.
+
+**Grace period:** access stays on for 7 days after the trial or paid period ends, before new bookings and new profile publishing are blocked, to give Mamu time to process a WhatsApp payment and grant access. Existing accepted bookings and payment records stay manageable even after access is blocked — a provider is never silently cut off from commitments already made.
 
 Not yet decided:
-- Whether membership renewal is automatic or requires a new payment.
-- Eligibility for the RM49 introduction after previously paying monthly.
-- Exact trial activation, repeat-trial prevention, cancellation and membership-refund rules.
-- Trial marketplace visibility and whether live gateway payments are enabled during a trial.
-- Behavior when membership expires, including the period of access for fulfilling existing bookings.
+- Repeat-trial prevention beyond the email check (someone could sign up again with a new email).
+- Cancellation and membership-refund rules.
+- Trial marketplace visibility (whether a trial provider's profile is treated any differently from a paid one).
+- Whether a second admin account will ever be needed, beyond Mamu's own.
 
-Recommended starting behavior, subject to owner confirmation: no card required for the trial; prevent new bookings after expiry while allowing existing commitments and payment records to be managed. Do not silently abandon already accepted bookings.
+Resolved, no longer open (decided by Mamu, 14 Dec 2026 ~11:39 MYT, relayed 'Approve'):
+- Customers cannot send a new booking request to a provider whose membership is blocked (past the 7-day grace period).
+- A blocked provider's public profile stays listed in the marketplace; only its booking form is switched off, with a "not accepting new bookings" notice.
 
 ## 4. MVP feature scope
 
@@ -388,7 +391,7 @@ Preserve shared preview/public rendering and AL's mobile attention around 390–
 >
 > First read applicable AGENTS.md files, refresh relevant source branches/PRs, select a coherent source SHA and report the reusable modules, gaps and implementation sequence. Then proceed with local MVP implementation in the new repository, resolving material open product policies with me while continuing independent work.
 >
-> Locked commercial rules: one plan, all MVP features; 14-day free trial; RM9.90 monthly; RM49 for the first annual year; RM99 annual renewal. Gateway functionality is included and optional. QR/manual payment must work for freelancers without gateway accounts. The lifetime and separate gateway-add-on proposals are superseded.
+> Locked commercial rules (updated 13 Dec 2026): one plan, all MVP features; 45-day free trial for first-time providers; RM49 for the first year; renewal RM29.70/quarter or RM99/year, no monthly plan. Membership payment is manual only (bank/QR to Mamu, confirmed over WhatsApp, no gateway, no in-app payment claim) — Mamu grants access by hand. See section 7 for the separate, unaffected optional gateway on customer-to-provider booking payments. The lifetime and separate gateway-add-on proposals are superseded.
 >
 > Scope: service profiles, availability/booking, manual and optional online payment, Refer Me, stars/reviews, marketplace search, provider comparison, and nationwide coverage using the same state/district/zone selections for providers and marketplace customers.
 >

@@ -32,12 +32,16 @@ export function SignupPage() {
       <section className="access-card">
         <ServiceLinkBrand />
         <h1>{t('Make your services easy to find.')}</h1>
-        <p>{t('One plan. All MVP features. 14-day free trial.')}</p>
+        <p>{t('One plan. All MVP features. 45-day free trial for new providers.')}</p>
         <div className="price-note">
-          {t('RM9.90 monthly · RM49 first annual year')}
+          {t('RM49 for your first year')}
           <br />
-          <strong>{t('RM99/year on annual renewal from year two.')}</strong>
-          <small>{t('Gateway use is optional. Transaction charges are separate.')}</small>
+          <strong>
+            {t('Renew at RM29.70 every 3 months, or RM99 a year — whichever suits you.')}
+          </strong>
+          <small>
+            {t('Pay us directly by bank transfer or QR — no card needed to start your trial.')}
+          </small>
         </div>
         {sent ? (
           <p role="status">
@@ -82,9 +86,7 @@ export function SignupPage() {
         )}
         {error && <p role="alert">{t(error)}</p>}
         <Link to="/login">{t('Already have an account? Sign in')}</Link>
-        <p className="tiny">
-          {t('Membership checkout and trial activation are not enabled in this foundation.')}
-        </p>
+        <p className="tiny">{t('Your 45-day trial starts once you confirm your email.')}</p>
       </section>
     </main>
   );

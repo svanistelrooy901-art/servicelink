@@ -7,7 +7,7 @@ import { d1Rpc, type D1Rpc } from '../worker/d1/rpc.ts';
 import { pgJsonBytes } from '../worker/d1/profile.ts';
 import { publicSnapshot } from '../src/lib/profile.ts';
 import type { ProviderProfile } from '../src/lib/types.ts';
-import { localD1 } from './d1-helper.ts';
+import { localD1, seedMembers } from './d1-helper.ts';
 import { makeupProfile, ref } from './fixtures/profiles.ts';
 
 const IMAGES = 'Use your own uploaded Service Link images.';
@@ -22,6 +22,8 @@ const snap = (p: Record<string, any>) => publicSnapshot(p as ProviderProfile);
 before(async () => {
   ({ db, dispose } = await localD1());
   rpc = d1Rpc(db);
+  // Publishing needs a live membership: owner() ids are confirmed accounts in their trial.
+  await seedMembers(db, Array.from({ length: 50 }, (_, i) => `gap-owner-${i + 1}`));
 });
 after(() => dispose?.());
 

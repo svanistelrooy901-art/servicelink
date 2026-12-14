@@ -13,10 +13,12 @@ import {
   Save,
   Check,
   Link2,
+  ShieldCheck,
 } from 'lucide-react';
 import { ServiceLinkBrand } from './ServiceLinkBrand';
 import { useAppStore } from '../hooks/useAppStore';
 import { useAuth } from '../hooks/useAuth';
+import { MembershipProvider, useMembership } from '../hooks/useMembership';
 import { usingLocal, DEMO_ACCESS_KEY } from '../lib/config';
 const nav = [
   ['', 'Overview', LayoutDashboard],
@@ -27,12 +29,25 @@ const nav = [
   ['bookings', 'Bookings', Inbox],
   ['preview', 'Preview & publish', Eye],
 ] as const;
+/** Shown only to admins; the admin API itself refuses everyone else (403). */
+const adminNav = ['admin/memberships', 'Provider memberships', ShieldCheck] as const;
 export function DashboardLayout() {
-  const store = useAppStore();
-  const location = useLocation();
-  const usesProfileDraft = !['/dashboard/availability', '/dashboard/bookings'].includes(
-    location.pathname,
+  return (
+    <MembershipProvider>
+      <DashboardShell />
+    </MembershipProvider>
   );
+}
+function DashboardShell() {
+  const store = useAppStore();
+  const { membership } = useMembership();
+  const links = membership?.isAdmin ? [...nav, adminNav] : nav;
+  const location = useLocation();
+  const usesProfileDraft = ![
+    '/dashboard/availability',
+    '/dashboard/bookings',
+    '/dashboard/admin/memberships',
+  ].includes(location.pathname);
   const { signOut } = useAuth();
   const navigate = useNavigate();
   async function leave() {
@@ -53,7 +68,7 @@ export function DashboardLayout() {
         </Link>
         <span className="sidebar-label">{t('YOUR WORKSPACE')}</span>
         <nav aria-label={t('Dashboard')}>
-          {nav.map(([path, label, Icon]) => (
+          {links.map(([path, label, Icon]) => (
             <NavLink key={path} to={`/dashboard${path ? `/${path}` : ''}`} end>
               <Icon size={18} />
               <span>{t(label)}</span>

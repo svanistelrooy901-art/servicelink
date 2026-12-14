@@ -24,3 +24,10 @@ export function priceLabel(service: Service) {
     ? t('From {price}', { price })
     : `${price} / ${t(service.priceBasis)}`;
 }
+/** Date only, Malaysia time, in the current language (membership dates). */
+export function formatDateMY(value: string) {
+  return new Intl.DateTimeFormat(locale(), {
+    timeZone: 'Asia/Kuala_Lumpur',
+    dateStyle: 'medium',
+  }).format(new Date(value));
+}

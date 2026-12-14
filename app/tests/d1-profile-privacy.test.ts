@@ -7,7 +7,7 @@ import { handle, type Env } from '../worker/index.ts';
 import { d1Rpc } from '../worker/d1/rpc.ts';
 import { publicSnapshot } from '../src/lib/profile.ts';
 import type { ProviderProfile } from '../src/lib/types.ts';
-import { localD1 } from './d1-helper.ts';
+import { localD1, seedMembers } from './d1-helper.ts';
 import { makeupProfile } from './fixtures/profiles.ts';
 
 const origin = 'https://sl.example.invalid';
@@ -36,6 +36,7 @@ test('draft-only text and owner ids never appear in public profile responses', a
     const rpc = d1Rpc(db);
     const ownerId = crypto.randomUUID();
     const owner = { id: ownerId };
+    await seedMembers(db, [ownerId]); // publishing needs a live membership
     const marker = `PRIVACY-PROBE-${crypto.randomUUID()}`;
     const slug = 'privacy-probe';
     const write = (action: string, draft: unknown, revision: number, snapshot: unknown = null) =>

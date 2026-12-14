@@ -36,3 +36,17 @@ export async function seedUser(db: D1Database, email: string, password: string, 
     .run();
   return id;
 }
+
+/**
+ * Seed confirmed accounts with given owner ids (no password), so owner RPC tests pass the
+ * membership check: confirmed at `verifiedAt`, their 45-day trial runs from then. Test data only.
+ */
+export async function seedMembers(db: D1Database, ids: string[], verifiedAt = Date.now()) {
+  await db.batch(
+    ids.map((id) =>
+      db
+        .prepare('INSERT INTO sl_users(id, email, email_verified_at, created_at) VALUES (?1, ?2, ?3, ?3)')
+        .bind(id, `${id.toLowerCase()}@example.invalid`, verifiedAt),
+    ),
+  );
+}

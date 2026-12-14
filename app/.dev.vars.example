@@ -10,3 +10,9 @@ SL_TOKEN_SECRET=
 SL_RATE_SECRET=
 SL_BOOKINGS_ENABLED=false
 SL_MEDIA_ENABLED=false
+# Membership payment details shown to providers (Mamu's own; set as Worker secrets, never commit values).
+# Leave empty until configured; the payment QR is uploaded to R2 at sl-membership/payment-qr.
+SL_MEMBERSHIP_BANK_NAME=
+SL_MEMBERSHIP_ACCOUNT_NAME=
+SL_MEMBERSHIP_ACCOUNT_NUMBER=
+SL_MEMBERSHIP_WHATSAPP=

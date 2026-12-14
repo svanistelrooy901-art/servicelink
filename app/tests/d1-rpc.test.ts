@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { handle, type Env } from '../worker/index.ts';
 import { d1Rpc, type D1Rpc } from '../worker/d1/rpc.ts';
-import { localD1 } from './d1-helper.ts';
+import { localD1, seedMembers } from './d1-helper.ts';
 
 const OWNER = { id: 'owner-d1-test' };
 const ORIGIN = 'https://sl.example.invalid';
@@ -74,6 +74,7 @@ const bookingIn = (w: any, id: string) => w.bookings.find((b: any) => b.id === i
 before(async () => {
   ({ db, dispose } = await localD1());
   rpc = d1Rpc(db);
+  await seedMembers(db, [OWNER.id]); // accepting needs a live membership
   env = {
     SL_ENVIRONMENT: 'staging', SL_APP_ORIGIN: ORIGIN, SL_BACKEND: 'd1', DB: db,
     SL_TOKEN_SECRET: 'test-only-'.repeat(8), SL_RATE_SECRET: 'rate-test-'.repeat(8),

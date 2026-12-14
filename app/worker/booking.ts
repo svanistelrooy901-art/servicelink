@@ -3,9 +3,12 @@ import { eventRequestError } from '../src/lib/bookingRules.ts';
 import type { BookingInput } from '../src/lib/bookingTypes.ts';
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Optional stable code sent with the message (e.g. MEMBERSHIP_LAPSED). */
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

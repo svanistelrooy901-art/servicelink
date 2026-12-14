@@ -30,6 +30,11 @@ export interface Env {
   BREVO_API_KEY?: string;
   BREVO_SENDER_EMAIL?: string;
   BREVO_SENDER_NAME?: string;
+  /** Mamu's membership payment details (Worker secrets/vars, never committed). Unset fields read as null. */
+  SL_MEMBERSHIP_BANK_NAME?: string;
+  SL_MEMBERSHIP_ACCOUNT_NAME?: string;
+  SL_MEMBERSHIP_ACCOUNT_NUMBER?: string;
+  SL_MEMBERSHIP_WHATSAPP?: string;
 }
 export type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 export interface User {
@@ -137,7 +142,24 @@ const safeMessages = [
   'Use your own uploaded Service Link images.',
   'Use your own uploaded gallery pictures.',
   'Use up to 6 projects and 24 portfolio pictures.',
+  'This provider isn\'t accepting new bookings right now. Please check back later.',
 ];
+/** Approved wording (14 Dec 2026) for a provider whose membership is past its grace period. */
+const membershipMessages = [
+  'Your Service Link membership has expired. Renew to accept new bookings or publish your profile.',
+];
+/**
+ * Stable error codes and their HTTP status. MEMBERSHIP_LAPSED reaches providers, so it is
+ * sent with its approved message (the code goes alongside). The admin-only codes are sent
+ * as the message itself; the admin page reacts to the status.
+ */
+const errorCodes: Record<string, number> = {
+  MEMBERSHIP_LAPSED: 403,
+  ADMIN_REQUIRED: 403,
+  MEMBERSHIP_CHANGED: 409,
+  MEMBERSHIP_INVALID: 400,
+  MEMBERSHIP_NOT_FOUND: 404,
+};
 /** Profile conflicts keep their own wording; the bookings conflict text below would mislead. */
 const profileConflicts = [
   'This profile changed in another tab. Reload before saving.',
@@ -145,6 +167,8 @@ const profileConflicts = [
 ];
 /** Map a database failure to a user-safe API error (shared by Supabase and D1). */
 export function databaseError(message: string, code = '', status = 400): ApiError {
+  if (message === 'MEMBERSHIP_LAPSED') return new ApiError(403, membershipMessages[0], message);
+  if (Object.hasOwn(errorCodes, message)) return new ApiError(errorCodes[message], message);
   if (profileConflicts.includes(message)) return new ApiError(409, message);
   if (/changed in another tab|Request key already used/.test(message))
     return new ApiError(409, 'Bookings changed or this request was already used. Refresh before trying again.');
@@ -342,6 +366,18 @@ export async function handle(
       }
       throw new ApiError(404, 'Endpoint unavailable.');
     }
+    if (url.pathname === '/api/membership' || url.pathname.startsWith('/api/membership/')) {
+      // Membership lives on D1 only; the Supabase build has no membership.
+      if (!usingD1(env)) throw new ApiError(404, 'Endpoint unavailable.');
+      if (request.method !== 'GET') throw new ApiError(405, 'This endpoint requires GET.');
+      const { membershipRoute } = await import('./membership.ts');
+      return await membershipRoute(url.pathname, env, rpc, await owner());
+    }
+    if (url.pathname.startsWith('/api/admin/')) {
+      if (!usingD1(env)) throw new ApiError(404, 'Endpoint unavailable.');
+      const { adminRoute } = await import('./membership.ts');
+      return await adminRoute(request, rpc, owner);
+    }
     if (env.SL_BOOKINGS_ENABLED !== 'true')
       throw new ApiError(503, 'Booking requests are not enabled yet.');
     if (url.pathname === '/api/booking/workspace' && request.method === 'GET') {
@@ -431,7 +467,9 @@ export async function handle(
     throw new ApiError(404, 'Endpoint unavailable.');
   } catch (e) {
     return reply(
-      { error: e instanceof ApiError ? e.message : 'Service Link is temporarily unavailable.' },
+      e instanceof ApiError
+        ? { error: e.message, ...(e.code ? { code: e.code } : {}) }
+        : { error: 'Service Link is temporarily unavailable.' },
       e instanceof ApiError ? e.status : 503,
     );
   }

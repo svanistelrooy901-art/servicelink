@@ -24,6 +24,7 @@ import { AvailabilityPage } from './pages/AvailabilityPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { BookingRequestPage } from './pages/BookingRequestPage';
 import { CustomerBookingPage } from './pages/CustomerBookingPage';
+import { AdminMembershipsPage } from './pages/AdminMembershipsPage';
 import { usingLocal, isStaging } from './lib/config';
 export function App() {
   useSyncExternalStore(subscribe, getLanguage);
@@ -72,6 +73,7 @@ export function App() {
               <Route path="availability" element={<AvailabilityPage />} />
               <Route path="bookings" element={<BookingsPage />} />
               <Route path="preview" element={<PreviewPage />} />
+              <Route path="admin/memberships" element={<AdminMembershipsPage />} />
             </Route>
           </Route>
           <Route

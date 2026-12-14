@@ -23,6 +23,10 @@ import {
   publicProfileStatement,
   writeWorkspace,
 } from './profile.ts';
+import { adminMemberships, assertCanTakeNewWork, grantMonths, isBlocked, ownMembership } from './membership.ts';
+
+/** Approved wording (14 Dec 2026): a customer tries to book a provider past their grace period. */
+export const NOT_ACCEPTING = 'This provider isn\'t accepting new bookings right now. Please check back later.';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -254,6 +258,7 @@ async function availability(db: D1Database, slug: unknown, now: number) {
     .bind(slug)
     .first<Settings>();
   if (!s) return null;
+  const accepting = !(await isBlocked(db, s.user_id, now));
   const { results } = await db
     .prepare(
       'SELECT starts_at, ends_at, buffer_minutes FROM sl_capacity WHERE provider_id = ?1 AND ends_at >= ?2 AND (expires_at IS NULL OR expires_at > ?2) ORDER BY starts_at',
@@ -269,6 +274,9 @@ async function availability(db: D1Database, slug: unknown, now: number) {
       modes: parse(s.service_modes, {}),
     },
     busy: results.map((c) => ({ start: iso(c.starts_at), end: iso(c.ends_at), bufferMinutes: c.buffer_minutes })),
+    // False once the provider's membership is past its grace period: the public booking
+    // form shows a notice instead (the profile itself stays listed).
+    accepting,
   };
 }
 
@@ -310,6 +318,9 @@ async function createRequest(
     if (existing.request_fingerprint !== fingerprint || existing.customer_token_hash !== tokenHash) fail('Request key already used.');
     return existing.id as string;
   }
+  // A customer cannot start new work with a provider past their grace period. (Manual
+  // bookings were already checked against the provider's own membership.)
+  if (source === 'customer' && (await isBlocked(db, providerId, now))) fail(NOT_ACCEPTING);
   const svc = (Array.isArray(profile.services) ? profile.services : []).find((x: Row) => x?.id === input.serviceId);
   if (!svc) fail('Service unavailable.');
   const expected = parse<Row>(s!.service_modes, {})[svc.id] ?? defaultMode(profile.category);
@@ -423,6 +434,8 @@ async function ownerAction(db: D1Database, ownerId: string, revision: number, id
     .bind(id, `Provider action: ${action}`, now);
   const owned = 'id = ?1 AND provider_id = ?2';
   if (action === 'accept') {
+    // Accepting takes on new work: refused once the membership is past its grace period.
+    await assertCanTakeNewWork(db, ownerId, now);
     const p = accept;
     if (b!.status !== 'requested' || !isObject(p)) fail('Invalid acceptance or payment deadline.');
     const allowed = ['amountDueCents', 'totalPriceCents', 'paymentDeadline', 'agreedScope', 'start', 'end'];
@@ -569,6 +582,8 @@ async function ownerWrite(db: D1Database, ownerId: string, action: unknown, payl
  * refused, the just-created booking is removed so no orphan request remains.
  */
 async function manualBooking(db: D1Database, ownerId: string, p: Row, now: number) {
+  // Checked before anything is written, so a lapsed provider leaves no request behind.
+  await assertCanTakeNewWork(db, ownerId, now);
   const input = p.input as Row;
   const profile = await db.prepare('SELECT user_id FROM sl_public_profiles WHERE slug = ?1').bind(input?.slug).first<Row>();
   if (profile?.user_id !== ownerId) fail('Provider unavailable.');
@@ -747,6 +762,17 @@ export function d1Rpc(db: D1Database, clock: () => number = Date.now): D1Rpc {
           return await limitedRead(db, args, publicProfileStatement(db, args.p_slug), (r) => publicProfileRow(r.results[0] as Row | undefined), now);
         case 'sl_public_profiles_limited':
           return await limitedRead(db, args, listPublicStatement(db), (r) => listPublicRows(r.results as Row[]), now);
+        case 'sl_membership':
+          return await ownMembership(db, me(), now);
+        case 'sl_admin_memberships':
+          return await adminMemberships(db, me(), now);
+        case 'sl_admin_membership_grant':
+          return await grantMonths(
+            db,
+            me(),
+            { userId: args.p_user_id, months: args.p_months, expectedPaidUntil: args.p_expected_paid_until },
+            now,
+          );
         case 'sl_media_deleted':
           await db.prepare("DELETE FROM sl_media_assets WHERE id = ?1 AND owner_id = ?2 AND state = 'deleting'").bind(args.p_id, args.p_owner).run();
           return null;

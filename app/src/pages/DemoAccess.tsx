@@ -51,13 +51,14 @@ export function DemoAccess() {
         </p>
         <Link to="/marketplace">{t('Explore published profiles')}</Link>
         <div className="price-note">
-          {t('One plan · 14-day free trial')}
+          {t('One plan. All MVP features. 45-day free trial for new providers.')}
           <br />
-          <strong>{t('RM9.90 monthly or RM49 first annual year')}</strong>
+          <strong>{t('RM49 for your first year')}</strong>
           <small>
-            {t(
-              'Annual renewal RM99 from year two. Optional gateway included; transaction charges separate.',
-            )}
+            {t('Renew at RM29.70 every 3 months, or RM99 a year — whichever suits you.')}
+          </small>
+          <small>
+            {t('Pay us directly by bank transfer or QR — no card needed to start your trial.')}
           </small>
         </div>
       </section>

@@ -186,6 +186,14 @@ export function BookingForm({
   }
   if (!availability)
     return <p role={error ? 'alert' : 'status'}>{t(error || 'Loading available times…')}</p>;
+  // A provider past their membership grace period keeps their profile but takes no new
+  // requests. Their own manual-booking form is refused by the server instead.
+  if (!manual && availability.accepting === false)
+    return (
+      <div className="booking-notice">
+        {t("This provider isn't accepting new bookings right now. Please check back later.")}
+      </div>
+    );
   if (!availability.settings.enabled)
     return (
       <div className="booking-notice">
