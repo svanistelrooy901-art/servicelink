@@ -11,7 +11,7 @@
     - c. All boundaries (trial end, grace end) are inclusive. Expiry (blocked) starts at access-until + 7 days + 1 ms.
     - d. An admin can grant months to themselves, and to an account whose email is not yet confirmed.
     - e. The admin list is capped at 500 accounts, with no paging yet.
-    - f. A lapsed provider's published profile stays live and keeps receiving customer requests, which they cannot accept until they pay. A lapsed provider cannot re-publish an edited profile (only save a draft or unpublish). **Pending Mamu's answer** (already asked): whether lapsed providers should be blocked from new customer requests, and whether their profile should stay listed.
+    - f. A lapsed provider cannot re-publish an edited profile (only save a draft or unpublish). Decided by Mamu (relayed by the lead, 14 Dec 2026), so no longer a default: their published profile stays listed, but customers can no longer send them new booking requests; the booking form shows a notice instead.
 - Keep preview/public presentation shared. Geography lives in `app/src/data/malaysia.json`; provider editing, search and comparison must all consume it. Update its SQL seed together and test parity.
 - Local mode is a demonstration, never real auth, shared hosting or a payment sandbox. Keep that visible.
 - Run `npm run lint`, `npm run build` and `npm test` in `app/`. Run the browser flow after UI/behavior changes.

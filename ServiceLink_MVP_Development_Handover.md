@@ -60,6 +60,10 @@ Not yet decided:
 - Trial marketplace visibility (whether a trial provider's profile is treated any differently from a paid one).
 - Whether a second admin account will ever be needed, beyond Mamu's own.
 
+Resolved (Mamu's answers, relayed by the lead on 14 Dec 2026; no longer open):
+- Customers cannot send a new booking request to a provider whose membership is blocked (past the 7-day grace period).
+- A blocked provider's public profile stays listed in the marketplace; only its booking form is switched off, with a "not accepting new bookings" notice.
+
 ## 4. MVP feature scope
 
 ### Confirmed product features
