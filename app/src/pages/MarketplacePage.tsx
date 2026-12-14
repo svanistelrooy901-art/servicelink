@@ -55,7 +55,7 @@ export function MarketplacePage() {
         <Link to="/marketplace">
           <ServiceLinkBrand />
         </Link>
-        <Link className="btn-secondary" to={user ? '/dashboard' : '/for-providers'}>
+        <Link className="btn-secondary" to={usingLocal || user ? '/dashboard' : '/for-providers'}>
           {t('Provider workspace')}
           <ArrowUpRight size={15} />
         </Link>

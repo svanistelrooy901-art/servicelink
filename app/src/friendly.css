@@ -1478,3 +1478,6 @@ img.media-loading {
 .market-bridge + .market-footer {
   margin-top: 24px;
 }
+.provider-sales-hero h1 {
+  max-width: 520px;
+}
