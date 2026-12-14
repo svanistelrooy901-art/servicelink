@@ -27,6 +27,8 @@ const approved: Record<string, string> = {
     'Tiada potongan komisen, anda simpan 100% bayaran anda',
   'Start free for 45 days': 'Mula percuma selama 45 hari',
   'Create your free account': 'Buat akaun percuma',
+  'How it works': 'Macam mana ia berfungsi',
+  'Why join Service Link': 'Kenapa sertai Service Link',
 };
 
 test('App.tsx routes /for-providers to the sales page', () => {
@@ -34,7 +36,7 @@ test('App.tsx routes /for-providers to the sales page', () => {
 });
 
 test('approved sales page EN keys have their exact BM values', () => {
-  assert.equal(Object.keys(approved).length, 11);
+  assert.equal(Object.keys(approved).length, 13);
   for (const [en, value] of Object.entries(approved)) assert.equal(bm[en], value, en);
 });
 
@@ -56,4 +58,25 @@ test('sales page stays static and adds no new RM figure', () => {
 
 test('exactly two signup CTAs (hero and final)', () => {
   assert.equal(page.match(/to="\/signup"/g)?.length, 2);
+});
+
+test('page has a single h1 and h2 section headings', () => {
+  assert.equal(page.match(/<h1[\s>]/g)?.length, 1);
+  assert.ok(page.includes('<h2 className="provider-sales-heading">{t(\'How it works\')}</h2>'));
+  assert.ok(
+    page.includes('<h2 className="provider-sales-heading">{t(\'Why join Service Link\')}</h2>'),
+  );
+});
+
+test('marketplace bridge line: plain question, only "List your business" links to /for-providers', () => {
+  const market = readFileSync(join(src, 'pages/MarketplacePage.tsx'), 'utf8');
+  assert.equal(bm['Are you a service provider?'], 'Anda penyedia perkhidmatan?');
+  assert.equal(bm['List your business'], 'Senaraikan perniagaan anda');
+  assert.match(
+    market,
+    /\{t\('Are you a service provider\?'\)\}\{' '\}\s*<Link to="\/for-providers">\{t\('List your business'\)\}<\/Link>/,
+  );
+  assert.ok(
+    market.indexOf("t('List your business')") < market.indexOf('className="market-footer"'),
+  );
 });

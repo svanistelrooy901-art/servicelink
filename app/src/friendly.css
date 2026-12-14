@@ -1452,3 +1452,29 @@ img.media-loading {
   justify-content: center;
   margin-top: 32px;
 }
+.provider-sales-heading {
+  margin-top: 40px;
+  color: #3e4d67;
+}
+.provider-sales-heading + .provider-sales-steps,
+.provider-sales-heading + .provider-sales-ticks {
+  margin-top: 14px;
+}
+.provider-sales-price h2 {
+  font-size: 26px;
+  font-weight: 550;
+  margin-bottom: 16px;
+}
+.market-bridge {
+  text-align: center;
+  color: #746557;
+  font-size: 13px;
+  margin-top: 48px;
+}
+.market-bridge a {
+  color: #5b6f4d;
+  font-weight: 550;
+}
+.market-bridge + .market-footer {
+  margin-top: 24px;
+}

@@ -46,6 +46,7 @@ export function ForProvidersPage() {
             {t('Create your free account')}
           </Link>
         </section>
+        <h2 className="provider-sales-heading">{t('How it works')}</h2>
         <ol className="provider-sales-steps">
           {steps.map((step, i) => (
             <li className="provider-sales-step" key={step}>
@@ -54,6 +55,7 @@ export function ForProvidersPage() {
             </li>
           ))}
         </ol>
+        <h2 className="provider-sales-heading">{t('Why join Service Link')}</h2>
         <ul className="provider-sales-ticks">
           {ticks.map((tick) => (
             <li key={tick}>
@@ -63,7 +65,7 @@ export function ForProvidersPage() {
           ))}
         </ul>
         <section className="access-card provider-sales-price">
-          <h1>{t('Make your services easy to find.')}</h1>
+          <h2>{t('Make your services easy to find.')}</h2>
           <p>{t('One plan. All MVP features. 45-day free trial for new providers.')}</p>
           <div className="price-note">
             {t('RM49 for your first year')}

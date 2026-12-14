@@ -307,6 +307,10 @@ export function MarketplacePage() {
             </div>
           </section>
         )}
+        <p className="market-bridge">
+          {t('Are you a service provider?')}{' '}
+          <Link to="/for-providers">{t('List your business')}</Link>
+        </p>
         <p className="market-footer">{t('Service Link · A Digital Sambal product')}</p>
       </main>
     </div>
