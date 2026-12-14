@@ -82,9 +82,14 @@ export async function loadMembership(
  * Refuse new commitments once the grace period is over. Fails closed: an owner with no
  * account row is refused too. Managing existing bookings never calls this.
  */
-export async function assertCanTakeNewWork(db: D1Database, userId: string, now: number) {
+/** True when the account is missing or past its grace period. */
+export async function isBlocked(db: D1Database, userId: string, now: number) {
   const m = await loadMembership(db, userId, now);
-  if (!m || m.state.blocked) fail(MEMBERSHIP_LAPSED);
+  return !m || m.state.blocked;
+}
+
+export async function assertCanTakeNewWork(db: D1Database, userId: string, now: number) {
+  if (await isBlocked(db, userId, now)) fail(MEMBERSHIP_LAPSED);
 }
 
 const stateJson = (s: MembershipState) => ({

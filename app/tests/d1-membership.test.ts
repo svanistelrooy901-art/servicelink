@@ -19,6 +19,10 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const MYT = 8 * HOUR;
 const LAPSED = 'MEMBERSHIP_LAPSED';
+const LAPSED_TEXT =
+  'Your ServiceLink membership has expired. Renew to accept new bookings or publish your profile.';
+const NOT_ACCEPTING =
+  "This provider isn't accepting new bookings right now. Please check back later.";
 let db: D1Database;
 let dispose: () => Promise<void>;
 let rpc: D1Rpc;
@@ -229,7 +233,7 @@ test('expired provider: accept is refused with MEMBERSHIP_LAPSED and nothing cha
       token,
     ),
   );
-  assert.deepEqual(r, { status: 403, body: { error: LAPSED } });
+  assert.deepEqual(r, { status: 403, body: { error: LAPSED_TEXT, code: LAPSED } });
   assert.equal(await statusOf(id), 'requested');
 });
 
@@ -278,7 +282,7 @@ test('expired provider: publish is refused (HTTP 403), saving a draft and unpubl
       token,
     ),
   );
-  assert.deepEqual(r, { status: 403, body: { error: LAPSED } });
+  assert.deepEqual(r, { status: 403, body: { error: LAPSED_TEXT, code: LAPSED } });
   assert.equal((await rpc('sl_profile_workspace', {}, owner)).revision, 1);
 
   // A profile published before the lapse can still be taken down.
@@ -387,6 +391,7 @@ test('GET /api/membership: session required; state, reference, options and payme
     accountName: null,
     accountNumber: null,
     whatsapp: null,
+    qr: false,
   });
   assert.ok(Date.parse(r.body.graceEndsAt) - Date.parse(r.body.trialEndsAt) === 7 * DAY);
 
@@ -404,6 +409,7 @@ test('GET /api/membership: session required; state, reference, options and payme
     accountName: null,
     accountNumber: '0000-1111',
     whatsapp: '60120000000',
+    qr: false,
   });
   const bad = await json(
     await get('/api/membership', token, { ...env, SL_MEMBERSHIP_WHATSAPP: 'not a number' } as Env),
@@ -418,16 +424,22 @@ test('GET /api/membership/qr: fixed R2 key, image types only, media headers', as
   assert.equal((await get('/api/membership/qr')).status, 401);
   assert.equal((await get('/api/membership/qr', token)).status, 404, 'no R2 binding');
   const store = new Map<string, { body: string; type?: string }>();
+  const meta = (o: { type?: string }) => (o.type ? { contentType: o.type } : {});
   const media = {
     get: async (key: string) => {
       const o = store.get(key);
-      return o
-        ? { body: new Response(o.body).body!, httpMetadata: o.type ? { contentType: o.type } : {} }
-        : null;
+      return o ? { body: new Response(o.body).body!, httpMetadata: meta(o) } : null;
+    },
+    head: async (key: string) => {
+      const o = store.get(key);
+      return o ? { httpMetadata: meta(o) } : null;
     },
   } as unknown as R2Bucket;
+  const qrFlag = async () =>
+    (await json(await get('/api/membership', token, target))).body.payment.qr;
   const target = { ...env, MEDIA: media } as Env;
   assert.equal((await get('/api/membership/qr', token, target)).status, 404, 'missing object');
+  assert.equal(await qrFlag(), false);
   for (const type of ['image/png', 'image/jpeg', 'image/webp']) {
     store.set('sl-membership/payment-qr', { body: 'fake-image', type });
     const r = await get('/api/membership/qr', token, target);
@@ -437,10 +449,12 @@ test('GET /api/membership/qr: fixed R2 key, image types only, media headers', as
     assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
     assert.equal(r.headers.get('Referrer-Policy'), 'no-referrer');
     assert.equal(await r.text(), 'fake-image');
+    assert.equal(await qrFlag(), true, type);
   }
   for (const type of ['image/svg+xml', 'text/html', undefined]) {
     store.set('sl-membership/payment-qr', { body: '<svg/>', type });
     assert.equal((await get('/api/membership/qr', token, target)).status, 404, String(type));
+    assert.equal(await qrFlag(), false, String(type));
   }
 });
 
@@ -474,7 +488,11 @@ test('admin list and grant: computed state, names, last grant; stale or doubled 
   const admin = await provider();
   await db.prepare('UPDATE sl_users SET is_admin = 1 WHERE id = ?1').bind(admin.id).run();
   const token = await session(admin.id);
-  const target = await provider(expiredAt());
+  const target = await provider();
+  // A request that arrived during the trial, before the lapse.
+  const s = slot(7, 10);
+  const pending = await request(target.slug, s);
+  await age(target.id, expiredAt());
   const draftOnly = crypto.randomUUID();
   await seedMembers(db, [draftOnly]);
   await db
@@ -500,8 +518,6 @@ test('admin list and grant: computed state, names, last grant; stale or doubled 
   assert.equal(row(bare).displayName, `${bare}@example.invalid`);
 
   // Expired: 12 months from now. The provider can accept again.
-  const s = slot(7, 10);
-  const pending = await request(target.slug, s);
   const t0 = Date.now();
   const g = await json(
     await post(
@@ -647,4 +663,48 @@ test('Supabase backend: membership and admin routes are 404', async () => {
   for (const path of ['/api/membership', '/api/membership/qr', '/api/admin/memberships'])
     assert.equal((await get(path, 'x', supabase)).status, 404, path);
   assert.equal((await post('/api/admin/memberships/grant', {}, 'x', supabase)).status, 404);
+});
+
+test('customers: a blocked provider gets no new requests (approved text) and availability says so', async () => {
+  const p = await provider(expiredAt());
+  const before = await count('sl_bookings WHERE provider_id = ?1', p.id);
+  await assert.rejects(request(p.slug, slot(8, 10)), { message: NOT_ACCEPTING });
+  assert.equal(await count('sl_bookings WHERE provider_id = ?1', p.id), before);
+  const r = await json(
+    await post('/api/booking/request', {
+      input: input(p.slug, slot(8, 11)),
+      proof: sha('c-proof'),
+    }),
+  );
+  assert.deepEqual(r, { status: 400, body: { error: NOT_ACCEPTING } });
+  assert.equal(await count('sl_bookings WHERE provider_id = ?1', p.id), before);
+  // The public profile stays listed; only booking is off.
+  const listed = await json(await post('/api/profile/public', { slug: p.slug }));
+  assert.equal(listed.body.profile.slug, p.slug);
+  const a = await json(await post('/api/booking/availability', { slug: p.slug }));
+  assert.equal(a.status, 200);
+  assert.equal(a.body.accepting, false);
+  assert.equal(a.body.settings.enabled, true);
+});
+
+test('customers: trial and grace providers still receive requests; availability accepting is true', async () => {
+  for (const verifiedAt of [Date.now(), graceAt()]) {
+    const p = await provider(verifiedAt);
+    const id = await request(p.slug, slot(9, 10));
+    assert.equal(await statusOf(id), 'requested');
+    const a = await json(await post('/api/booking/availability', { slug: p.slug }));
+    assert.equal(a.body.accepting, true);
+  }
+});
+
+test('an idempotent retry of a request sent before the lapse still returns it', async () => {
+  const p = await provider();
+  const body = {
+    p_input: input(p.slug, slot(10, 10)),
+    p_token_hash: sha('retry-token'),
+    p_fingerprint: sha('retry-fp'),
+  };
+  const id = await rpc('sl_booking_create_request', body);
+  await age(p.id, expiredAt());
+  assert.equal(await rpc('sl_booking_create_request', body), id);
 });

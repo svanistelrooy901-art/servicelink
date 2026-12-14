@@ -142,10 +142,16 @@ const safeMessages = [
   'Use your own uploaded Service Link images.',
   'Use your own uploaded gallery pictures.',
   'Use up to 6 projects and 24 portfolio pictures.',
+  'This provider isn\'t accepting new bookings right now. Please check back later.',
+];
+/** Approved wording (14 Dec 2026) for a provider whose membership is past its grace period. */
+const membershipMessages = [
+  'Your ServiceLink membership has expired. Renew to accept new bookings or publish your profile.',
 ];
 /**
- * Stable error codes (no wording yet) and their HTTP status. The code itself is the
- * message the browser receives; it translates it.
+ * Stable error codes and their HTTP status. MEMBERSHIP_LAPSED reaches providers, so it is
+ * sent with its approved message (the code goes alongside). The admin-only codes are sent
+ * as the message itself; the admin page reacts to the status.
  */
 const errorCodes: Record<string, number> = {
   MEMBERSHIP_LAPSED: 403,
@@ -161,6 +167,7 @@ const profileConflicts = [
 ];
 /** Map a database failure to a user-safe API error (shared by Supabase and D1). */
 export function databaseError(message: string, code = '', status = 400): ApiError {
+  if (message === 'MEMBERSHIP_LAPSED') return new ApiError(403, membershipMessages[0], message);
   if (Object.hasOwn(errorCodes, message)) return new ApiError(errorCodes[message], message);
   if (profileConflicts.includes(message)) return new ApiError(409, message);
   if (/changed in another tab|Request key already used/.test(message))
@@ -460,7 +467,9 @@ export async function handle(
     throw new ApiError(404, 'Endpoint unavailable.');
   } catch (e) {
     return reply(
-      { error: e instanceof ApiError ? e.message : 'Service Link is temporarily unavailable.' },
+      e instanceof ApiError
+        ? { error: e.message, ...(e.code ? { code: e.code } : {}) }
+        : { error: 'Service Link is temporarily unavailable.' },
       e instanceof ApiError ? e.status : 503,
     );
   }

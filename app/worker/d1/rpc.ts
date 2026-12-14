@@ -23,7 +23,10 @@ import {
   publicProfileStatement,
   writeWorkspace,
 } from './profile.ts';
-import { adminMemberships, assertCanTakeNewWork, grantMonths, ownMembership } from './membership.ts';
+import { adminMemberships, assertCanTakeNewWork, grantMonths, isBlocked, ownMembership } from './membership.ts';
+
+/** Approved wording (14 Dec 2026): a customer tries to book a provider past their grace period. */
+export const NOT_ACCEPTING = 'This provider isn\'t accepting new bookings right now. Please check back later.';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -255,6 +258,7 @@ async function availability(db: D1Database, slug: unknown, now: number) {
     .bind(slug)
     .first<Settings>();
   if (!s) return null;
+  const accepting = !(await isBlocked(db, s.user_id, now));
   const { results } = await db
     .prepare(
       'SELECT starts_at, ends_at, buffer_minutes FROM sl_capacity WHERE provider_id = ?1 AND ends_at >= ?2 AND (expires_at IS NULL OR expires_at > ?2) ORDER BY starts_at',
@@ -270,6 +274,9 @@ async function availability(db: D1Database, slug: unknown, now: number) {
       modes: parse(s.service_modes, {}),
     },
     busy: results.map((c) => ({ start: iso(c.starts_at), end: iso(c.ends_at), bufferMinutes: c.buffer_minutes })),
+    // False once the provider's membership is past its grace period: the public booking
+    // form shows a notice instead (the profile itself stays listed).
+    accepting,
   };
 }
 
@@ -311,6 +318,9 @@ async function createRequest(
     if (existing.request_fingerprint !== fingerprint || existing.customer_token_hash !== tokenHash) fail('Request key already used.');
     return existing.id as string;
   }
+  // A customer cannot start new work with a provider past their grace period. (Manual
+  // bookings were already checked against the provider's own membership.)
+  if (source === 'customer' && (await isBlocked(db, providerId, now))) fail(NOT_ACCEPTING);
   const svc = (Array.isArray(profile.services) ? profile.services : []).find((x: Row) => x?.id === input.serviceId);
   if (!svc) fail('Service unavailable.');
   const expected = parse<Row>(s!.service_modes, {})[svc.id] ?? defaultMode(profile.category);

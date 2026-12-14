@@ -34,10 +34,21 @@ export async function membershipRoute(
 ): Promise<Response> {
   if (path === '/api/membership') {
     const m = await rpc('sl_membership', {}, user);
+    // Say whether the shared QR exists, so the browser only asks for it when it does.
+    // A storage hiccup only hides the QR; it never blocks the membership read.
+    const media = env.MEDIA;
+    const qr = media
+      ? await Promise.resolve()
+          .then(() => media.head(MEMBERSHIP_QR_KEY))
+          .catch(() => null)
+      : null;
     return reply({
       ...m,
       options: paymentOptions(m.hasPaidBefore),
-      payment: membershipPayment(env),
+      payment: {
+        ...membershipPayment(env),
+        qr: qrTypes.includes(qr?.httpMetadata?.contentType ?? ''),
+      },
     });
   }
   if (path === '/api/membership/qr') {

@@ -34,10 +34,12 @@ const databaseErrorMapped = [
 test('every Worker-returned safe/profile/database error message has a bm.json entry', () => {
   const safeMessages = literalsOf('safeMessages');
   const profileConflicts = literalsOf('profileConflicts');
+  const membershipMessages = literalsOf('membershipMessages');
+  assert.ok(membershipMessages.length >= 1, 'expected the membership message');
   assert.ok(safeMessages.length > 20, `expected a full safeMessages list, got ${safeMessages.length}`);
   assert.ok(profileConflicts.length >= 2, `expected profileConflicts, got ${profileConflicts.length}`);
 
-  const all = [...safeMessages, ...profileConflicts, ...databaseErrorMapped];
+  const all = [...safeMessages, ...profileConflicts, ...membershipMessages, ...databaseErrorMapped];
   const missing = all.filter((msg) => !(msg in bm));
   assert.deepEqual(missing, [], `missing bm.json entries for: ${missing.join(' | ')}`);
 });
