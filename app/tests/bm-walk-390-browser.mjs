@@ -124,19 +124,26 @@ function watch(page) {
 }
 
 // Banned English product words must not be visible anywhere in the BM UI (text or labels).
+// The one exception is the plan tagline, approved verbatim with "MVP" (14 Dec 2026).
 const BANNED = /\b(MVP|gateway|membership|headline)\b|CUSTOMER REQUEST|MANUAL ENTRY/i;
+const APPROVED_TAGLINE_BM =
+  'Satu pelan. Semua ciri MVP. 45 hari percubaan percuma untuk penyedia baharu.';
 async function noEnglishJargon(page, where) {
-  const leaks = await page.evaluate((re) => {
-    const rx = new RegExp(re, 'i');
-    const out = [];
-    if (rx.test(document.body.innerText)) out.push('text: ' + document.body.innerText.match(rx)[0]);
-    for (const el of document.querySelectorAll('[placeholder],[aria-label],[title],[alt]'))
-      for (const a of ['placeholder', 'aria-label', 'title', 'alt']) {
-        const v = el.getAttribute(a);
-        if (v && rx.test(v)) out.push(`${a}: ${v}`);
-      }
-    return out;
-  }, BANNED.source);
+  const leaks = await page.evaluate(
+    ([re, allowed]) => {
+      const rx = new RegExp(re, 'i');
+      const out = [];
+      const text = document.body.innerText.split(allowed).join('');
+      if (rx.test(text)) out.push('text: ' + text.match(rx)[0]);
+      for (const el of document.querySelectorAll('[placeholder],[aria-label],[title],[alt]'))
+        for (const a of ['placeholder', 'aria-label', 'title', 'alt']) {
+          const v = el.getAttribute(a);
+          if (v && rx.test(v)) out.push(`${a}: ${v}`);
+        }
+      return out;
+    },
+    [BANNED.source, APPROVED_TAGLINE_BM],
+  );
   assert.deepEqual(leaks, [], `English jargon visible on ${where}`);
   assert.equal(await page.locator('html').getAttribute('lang'), 'ms', `BM active on ${where}`);
   assert.ok(
@@ -189,17 +196,16 @@ try {
 
   // Signup (BM, 390px): approved wording, pricing figures unchanged.
   await owner.goto(`${origin}/signup`);
-  await owner
-    .getByText('Satu pelan. Semua ciri disertakan. Percubaan percuma 14 hari.', { exact: true })
-    .waitFor();
+  await owner.getByText(APPROVED_TAGLINE_BM, { exact: true }).waitFor();
   const signupText = await owner.locator('body').innerText();
   for (const s of [
-    'RM9.90 bulanan · RM49 tahun pertama pelan tahunan',
-    'RM99/tahun untuk pembaharuan tahunan mulai tahun kedua.',
-    'Penggunaan gerbang pembayaran ialah pilihan. Caj transaksi berasingan.',
-    'Pembayaran keahlian dan pengaktifan percubaan belum diaktifkan dalam versi ini.',
+    'RM49 untuk tahun pertama anda',
+    'Perbaharui pada RM29.70 setiap 3 bulan, atau RM99 setahun — ikut kesesuaian anda.',
+    'Bayar terus melalui pindahan bank atau QR — tiada kad diperlukan untuk mula percubaan anda.',
+    'Percubaan 45 hari anda bermula sebaik sahaja anda mendaftar.',
   ])
     assert.ok(signupText.includes(s), s);
+  assert.ok(!/RM9\.90|14 hari/.test(signupText), 'superseded offers are gone');
   await noEnglishJargon(owner, '/signup');
   await owner.screenshot({ path: `${qa}signup-bm-390.png`, fullPage: true });
 
@@ -224,14 +230,14 @@ try {
 
   // Dashboard overview.
   await owner.goto(`${origin}/dashboard`);
+  // The membership panel replaces the old static plan card.
   await owner
-    .getByText(
-      'Semua ciri disertakan. Penggunaan gerbang pembayaran ialah pilihan. Caj transaksi berasingan. Bil belum diaktifkan.',
-      { exact: true },
-    )
+    .locator('.membership-panel')
+    .getByText('Percubaan percuma anda tamat pada', { exact: false })
     .waitFor();
   const overview = await owner.locator('body').innerText();
-  for (const f of ['RM9.90', 'RM49', 'RM99', '14 hari']) assert.ok(overview.includes(f), f);
+  assert.ok(overview.includes('WhatsApp kami — bayar RM49 untuk 1 tahun'), 'first-year option');
+  assert.ok(!/RM9\.90|14 hari/.test(overview), 'superseded offers are gone');
   await noEnglishJargon(owner, '/dashboard');
   await owner.screenshot({ path: `${qa}overview-bm-390.png`, fullPage: true });
 

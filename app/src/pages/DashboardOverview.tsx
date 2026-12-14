@@ -13,6 +13,7 @@ import {
   HeartHandshake,
 } from 'lucide-react';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { MembershipPanel } from '../components/MembershipPanel';
 import { useAppStore } from '../hooks/useAppStore';
 export function DashboardOverview() {
   const { profile: p, workspace } = useAppStore();
@@ -139,29 +140,7 @@ export function DashboardOverview() {
           </div>
         </section>
         <aside className="overview-side">
-          <section className="panel membership-card">
-            <span className="eyebrow">{t('SIMPLE, FROM THE START')}</span>
-            <h2>
-              {t('One plan.')}
-              <br />
-              {t('Room to grow.')}
-            </h2>
-            <span className="plan-price">
-              {t('RM9.90')}
-              <small>{t('/ month')}</small>
-            </span>
-            <p>
-              {t('Or RM49 for your first annual year.')}
-              <br />
-              <strong>{t('Renews at RM99/year from year two.')}</strong>
-            </p>
-            <span className="plan-trial">{t('14-day free trial')}</span>
-            <p className="tiny">
-              {t(
-                'All MVP features included. Gateway optional. Transaction charges separate. Billing is not activated yet.',
-              )}
-            </p>
-          </section>
+          <MembershipPanel />
           <section className="next-card">
             <CalendarDays size={22} />
             <div>

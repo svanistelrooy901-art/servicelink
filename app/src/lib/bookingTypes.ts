@@ -102,6 +102,8 @@ export interface BookingAvailability {
     'enabled' | 'weekly' | 'noticeMinutes' | 'bufferMinutes' | 'modes'
   >;
   busy: { start: string; end: string; bufferMinutes?: number }[];
+  /** D1 only: false when the provider's membership is past its grace period. */
+  accepting?: boolean;
 }
 export interface AcceptBooking {
   amountDueCents: number;
