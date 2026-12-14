@@ -38,10 +38,12 @@ The code currently treats "staging" as the only valid environment — `configure
 - Recommendation: production D1 starts completely empty (migrations applied, no rows). None of staging's fictional/UAT provider accounts, bookings, or test memberships should be copied over — they're fictional by design and some contain deliberately fake data that has no place in a real database.
 - Real test customers for the pilot sign up fresh, for real, on production.
 
-### 6. Open questions for Mamu, not decided yet
-- **Domain**: keep the default `*.workers.dev` subdomain for production too (zero extra cost, zero extra setup), or point a real custom domain at it (needs Mamu to own/control a domain and add it in the Cloudflare dashboard — not something this session can do without him)? Either is technically fine for a small pilot.
-- **Search-engine indexing**: staging deliberately sends `X-Robots-Tag: noindex` on every response. For production, keep noindex while it's still a small invite-only pilot (recommended — nothing to hide from testers, just not advertised yet), and remove it only when Mamu is ready for the public/search engines to find it.
-- **Worker name**: `servicelink` vs `servicelink-production` vs something else — purely Mamu's naming preference.
+### 6. Decided by Mamu, 14 Dec 2026 (relayed)
+- **Domain**: `servicelink.digitalsambal.space` — a custom domain, not the default `*.workers.dev` subdomain. This needs adding in the Cloudflare dashboard (Workers & Pages → the new production Worker → Settings → Domains & Routes → Custom Domains) once the Worker exists, plus the matching DNS record on the `digitalsambal.space` zone (already in use for the Brevo sending domain, so Mamu already controls it there).
+- **Search-engine indexing**: keep `X-Robots-Tag: noindex` on production while it's a small invite-only pilot — remove it only when Mamu is ready for the public/search engines to find it.
+
+### 7. Still open
+- **Worker name**: `servicelink` vs `servicelink-production` vs something else — purely Mamu's naming preference, doesn't affect the domain above (the custom domain is what testers actually see; the Worker's own name is internal).
 
 ## Still outstanding regardless of this plan
 
