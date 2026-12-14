@@ -1386,3 +1386,69 @@ img.media-loading {
     opacity: 0.55;
   }
 }
+
+/* Provider sales page (/for-providers) */
+.provider-sales-hero .btn-primary {
+  position: relative;
+  z-index: 1;
+  margin-top: 24px;
+}
+.provider-sales-steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin: 32px 0 0;
+  padding: 0;
+}
+.provider-sales-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--sl-edge);
+  border-radius: 17px;
+  color: #68616b;
+  line-height: 1.5;
+}
+.provider-sales-step-number {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--sl-mint);
+  color: #5b6f4d;
+  font-weight: 600;
+}
+.provider-sales-ticks {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  margin: 32px 0 0;
+  padding: 22px;
+  background: var(--sl-peach);
+  border: 1px solid #f5e1cd;
+  border-radius: 17px;
+}
+.provider-sales-ticks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #736552;
+}
+.provider-sales-ticks svg {
+  flex: none;
+  color: #5b6f4d;
+}
+.provider-sales-price {
+  margin: 32px auto 0;
+}
+.provider-sales-cta {
+  display: flex;
+  justify-content: center;
+  margin-top: 32px;
+}

@@ -12,7 +12,9 @@ import { geography, stateById, matchesCoverage } from '../lib/geography';
 import { coverageLabels } from '../i18n/format';
 import { priceLabel } from '../i18n/format';
 import { usingLocal } from '../lib/config';
+import { useAuth } from '../hooks/useAuth';
 export function MarketplacePage() {
+  const { user } = useAuth();
   const [list, setList] = useState<PublicListing[]>([]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
@@ -53,7 +55,7 @@ export function MarketplacePage() {
         <Link to="/marketplace">
           <ServiceLinkBrand />
         </Link>
-        <Link className="btn-secondary" to="/dashboard">
+        <Link className="btn-secondary" to={user ? '/dashboard' : '/for-providers'}>
           {t('Provider workspace')}
           <ArrowUpRight size={15} />
         </Link>
