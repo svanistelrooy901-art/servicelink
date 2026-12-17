@@ -73,6 +73,27 @@ const server = spawn(
 );
 let serverError = '';
 server.stderr.on('data', (d) => (serverError += d));
+// Ready only when OUR Vite process prints its own address. "Something answers on the
+// port" is not enough: a stale leftover server would make this script test old code.
+const ready = new Promise((resolve, reject) => {
+  let out = '';
+  const timer = setTimeout(
+    () => reject(new Error(`Vite did not report ${origin} within 30s:\n${out}${serverError}`)),
+    30_000,
+  );
+  server.stdout.on('data', (d) => {
+    out += d;
+    if (out.replace(/\x1b\[[0-9;]*m/g, '').includes(`${origin}/`)) {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+  server.once('exit', (code) => {
+    clearTimeout(timer);
+    reject(new Error(`Vite exited (${code}) before it was ready:\n${out}${serverError}`));
+  });
+});
+ready.catch(() => {});
 let browser;
 let checks = 0;
 const pageErrors = [],
@@ -169,15 +190,7 @@ async function emptyBookingsSays(page, text) {
 }
 
 try {
-  for (let i = 0; i < 100; i++) {
-    try {
-      await fetch(origin);
-      break;
-    } catch {
-      if (server.exitCode !== null) throw new Error(serverError);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
+  await ready;
   browser = await chromium.launch({
     ...(process.env.CHROMIUM_EXECUTABLE_PATH
       ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
@@ -194,14 +207,26 @@ try {
   await owner.goto(`${origin}/signup`);
   await owner.getByText(TAGLINE_BM, { exact: true }).waitFor();
   const signupText = await owner.locator('body').innerText();
+  // The pricing card's renewal toggle replaced the old "Perbaharui pada RM29.70 ..." line.
   for (const s of [
     'RM49 untuk tahun pertama anda',
-    'Perbaharui pada RM29.70 setiap 3 bulan, atau RM99 setahun — ikut kesesuaian anda.',
+    'Bayar RM29.70 setiap 3 bulan',
     'Bayar terus melalui pindahan bank atau QR — tiada kad diperlukan untuk mula percubaan anda.',
     'Percubaan 45 hari anda bermula sebaik sahaja anda mengesahkan emel anda.',
   ])
     assert.ok(signupText.includes(s), s);
-  assert.ok(!/RM9\.90|14 hari/.test(signupText), 'superseded offers are gone');
+  assert.ok(!/14 hari/.test(signupText), 'superseded offers are gone');
+  // Handover section 3: no monthly plan. RM9.90 may appear only as the quarterly
+  // calculation (RM29.70 ÷ 3), with "/bulan" and the quarterly line in the same block.
+  const nineNinety = (s) => (s.match(/RM9\.90/g) ?? []).length;
+  const paired = (await owner.locator('.pricing-headline').allInnerTexts()).filter(
+    (h) => h.includes('/bulan') && h.includes('Bayar RM29.70 setiap 3 bulan'),
+  );
+  assert.equal(
+    nineNinety(signupText),
+    paired.reduce((n, h) => n + nineNinety(h), 0),
+    'RM9.90 only appears next to /bulan and "Bayar RM29.70 setiap 3 bulan"',
+  );
   await noEnglishJargon(owner, '/signup');
   await owner.screenshot({ path: `${qa}signup-bm-390.png`, fullPage: true });
 
@@ -367,6 +392,11 @@ try {
   console.log(`BM 390px walk passed (${checks} checks, no outbound requests).`);
 } finally {
   await browser?.close();
-  server.kill();
+  // Wait for our server to really exit, so the next run never finds it still on the port.
+  if (server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((resolve) => server.once('exit', resolve));
+    server.kill();
+    await exited;
+  }
   await dispose();
 }

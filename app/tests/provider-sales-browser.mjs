@@ -28,8 +28,30 @@ const server = spawn(
     String(port),
     '--strictPort',
   ],
-  { stdio: 'pipe' },
+  { stdio: ['ignore', 'pipe', 'pipe'] },
 );
+let serverOutput = '';
+server.stderr.on('data', (d) => (serverOutput += d));
+// Ready only when OUR Vite process prints its own address. "Something answers on the
+// port" is not enough: a stale leftover server would make this script test old code.
+const ready = new Promise((resolve, reject) => {
+  const timer = setTimeout(
+    () => reject(new Error(`Vite did not report ${origin} within 30s:\n${serverOutput}`)),
+    30_000,
+  );
+  server.stdout.on('data', (d) => {
+    serverOutput += d;
+    if (serverOutput.replace(/\x1b\[[0-9;]*m/g, '').includes(`${origin}/`)) {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+  server.once('exit', (code) => {
+    clearTimeout(timer);
+    reject(new Error(`Vite exited (${code}) before it was ready:\n${serverOutput}`));
+  });
+});
+ready.catch(() => {});
 
 const copy = {
   en: {
@@ -38,6 +60,14 @@ const copy = {
     headline: 'List your services. Let customers find you.',
     subhead: '45 days free trial, no credit card needed.',
     cta: 'Create your free account',
+    yearly: 'Yearly',
+    quarterly: 'Every 3 months',
+    quarterLine: 'Pay RM29.70 every 3 months',
+    yearLine: 'Pay RM99 once a year',
+    perMonth: '/month',
+    perYear: '/year',
+    badge: 'Save 2 months',
+    saving: "Save RM19.80 — 2 months' value — compared with paying every 3 months for a year.",
     steps: [
       'Sign up and complete your profile',
       'Customers find you on Service Link',
@@ -57,6 +87,14 @@ const copy = {
     headline: 'Senaraikan perkhidmatan anda. Biar pelanggan jumpa anda.',
     subhead: '45 hari percubaan percuma, tiada kad kredit diperlukan.',
     cta: 'Buat akaun percuma',
+    yearly: 'Setahun',
+    quarterly: 'Setiap 3 bulan',
+    quarterLine: 'Bayar RM29.70 setiap 3 bulan',
+    yearLine: 'Bayar RM99 sekali setahun',
+    perMonth: '/bulan',
+    perYear: '/tahun',
+    badge: 'Jimat 2 bulan',
+    saving: 'Jimat RM19.80 — nilai 2 bulan — berbanding bayar setiap 3 bulan selama setahun.',
     steps: [
       'Daftar akaun & lengkapkan profil anda',
       'Pelanggan jumpa anda di Service Link',
@@ -74,15 +112,37 @@ const copy = {
 
 let browser;
 let checks = 0;
+// Every piece of the headline for one toggle state, read from the rendered card.
+async function headline(card) {
+  const h = card.locator('.pricing-headline');
+  const text = async (sel) => {
+    const el = h.locator(sel);
+    return (await el.count()) ? (await el.innerText()).trim() : null;
+  };
+  return {
+    amount: await text('.pricing-amount'),
+    unit: await text('.pricing-unit'),
+    payline: await text('.pricing-payline'),
+    saving: await text('.pricing-saving'),
+  };
+}
+// Handover section 3: no monthly plan. Every RM9.90 on the page must sit inside a
+// .pricing-headline that also holds the monthly unit and the quarterly pay line.
+async function rm990OnlyBesideQuarterly(page, c, tag) {
+  const count = (s) => (s.match(/RM9\.90/g) ?? []).length;
+  const body = await page.locator('body').innerText();
+  const paired = (await page.locator('.pricing-headline').allInnerTexts()).filter(
+    (h) => h.includes(c.perMonth) && h.includes(c.quarterLine),
+  );
+  assert.equal(
+    count(body),
+    paired.reduce((n, h) => n + count(h), 0),
+    `${tag} RM9.90 only beside ${c.perMonth} and "${c.quarterLine}"`,
+  );
+}
+
 try {
-  for (let i = 0; i < 100; i++) {
-    try {
-      await fetch(origin);
-      break;
-    } catch {
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
+  await ready;
   browser = await chromium.launch({
     headless: true,
     args: ['--no-sandbox'],
@@ -163,11 +223,53 @@ try {
         checks++;
       }
 
-      const price = await page.locator('.provider-sales-price').innerText();
-      for (const figure of ['RM49', 'RM29.70', 'RM99', '45']) {
+      // The renewal toggle starts on "every 3 months": RM49 promo, RM9.90 only next to
+      // the RM29.70 quarterly line. RM99 shows once the yearly side is picked.
+      const priceCard = page.locator('.provider-sales-price');
+      const price = await priceCard.innerText();
+      for (const figure of ['RM49', 'RM29.70', 'RM9.90', c.quarterLine, '45']) {
         assert.ok(price.includes(figure), `${tag} price card missing ${figure}`);
         checks++;
       }
+      await priceCard.screenshot({ path: `${qa}price-card-${width}-${lang}-quarter.png` });
+      const quarterly = priceCard
+        .locator('.pricing-toggle button')
+        .filter({ hasText: c.quarterly });
+      const yearly = priceCard.locator('.pricing-toggle button').filter({ hasText: c.yearly });
+      assert.equal(await priceCard.locator('.pricing-toggle button').count(), 2, `${tag} toggle`);
+      assert.equal(
+        (await yearly.locator('.pricing-save-badge').innerText()).trim(),
+        c.badge,
+        `${tag} save badge on the yearly button`,
+      );
+      // Every headline piece swaps with the toggle, and swaps back.
+      const quarterState = {
+        amount: 'RM9.90',
+        unit: c.perMonth,
+        payline: c.quarterLine,
+        saving: null,
+      };
+      const yearState = { amount: 'RM99', unit: c.perYear, payline: c.yearLine, saving: c.saving };
+      assert.deepEqual(await headline(priceCard), quarterState, `${tag} quarterly headline`);
+      assert.equal(await quarterly.getAttribute('aria-pressed'), 'true', `${tag} quarter pressed`);
+      await rm990OnlyBesideQuarterly(page, c, tag);
+      await yearly.click();
+      assert.deepEqual(await headline(priceCard), yearState, `${tag} yearly headline`);
+      assert.equal(await quarterly.getAttribute('aria-pressed'), 'false', `${tag} quarter off`);
+      await quarterly.click();
+      assert.deepEqual(await headline(priceCard), quarterState, `${tag} back to quarterly`);
+      await rm990OnlyBesideQuarterly(page, c, tag);
+      await yearly.click();
+      checks += 7;
+      assert.equal(await yearly.getAttribute('aria-pressed'), 'true', `${tag} yearly pressed`);
+      const yearPrice = await priceCard.innerText();
+      for (const figure of ['RM49', 'RM99', 'RM19.80']) {
+        assert.ok(yearPrice.includes(figure), `${tag} yearly card missing ${figure}`);
+        checks++;
+      }
+      assert.ok(!yearPrice.includes('RM9.90'), `${tag} RM9.90 only on the quarterly side`);
+      checks++;
+      await priceCard.screenshot({ path: `${qa}price-card-${width}-${lang}-year.png` });
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         `${tag} horizontal overflow`,
@@ -211,5 +313,10 @@ try {
   console.log(`${checks} provider sales page browser checks passed (390px, 1280px; BM, EN).`);
 } finally {
   await browser?.close();
-  server.kill();
+  // Wait for our server to really exit, so the next run never finds it still on the port.
+  if (server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((resolve) => server.once('exit', resolve));
+    server.kill();
+    await exited;
+  }
 }

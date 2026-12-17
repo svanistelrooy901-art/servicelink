@@ -7,6 +7,8 @@ import { useAppStore } from '../hooks/useAppStore';
 import { usingLocal } from '../lib/config';
 import { loadMembershipQr, ringgit, type MembershipDates } from '../lib/membershipClient';
 import { whatsappMessageHref, type PaymentOption } from '../lib/membershipRules';
+import { optionsForChoice, type RenewalChoice } from '../lib/pricingDisplay';
+import { PricingCard } from './PricingCard';
 
 /** Status badge, approved wording. An unconfirmed account reads as expired. */
 export function membershipBadge(status: MembershipDates['status']) {
@@ -50,6 +52,7 @@ export function MembershipPanel() {
   const { membership: m } = useMembership();
   const { profile } = useAppStore();
   const [qr, setQr] = useState<string | null>(null);
+  const [choice, setChoice] = useState<RenewalChoice>('quarter');
   const reference = m?.reference;
   const hasQr = !!m?.payment.qr;
   useEffect(() => {
@@ -78,6 +81,11 @@ export function MembershipPanel() {
         {statusText(m)}
       </p>
       <h3>{t('Renew your membership')}</h3>
+      <PricingCard
+        variant={m.hasPaidBefore ? 'renewal' : 'first-year'}
+        choice={choice}
+        onChoiceChange={setChoice}
+      />
       <p className="membership-instruction">
         {t(
           'Transfer to our bank account or scan the QR below, then message us on WhatsApp with your proof of payment and this reference: {reference}.',
@@ -115,7 +123,7 @@ export function MembershipPanel() {
         </figure>
       )}
       <div className="membership-actions">
-        {m.options.map((option) => {
+        {optionsForChoice(m.options, choice).map((option) => {
           const href = whatsappMessageHref(
             pay.whatsapp,
             t(

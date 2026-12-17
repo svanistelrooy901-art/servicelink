@@ -792,6 +792,54 @@ td {
   border-color: #eee5d9;
   color: #736552;
 }
+.pricing-card {
+  border-color: #eee5d9;
+  background: #fff;
+  color: #736552;
+  box-shadow: 0 4px 18px #7365520d;
+}
+.access-card .pricing-card {
+  border-color: var(--sl-blue);
+  box-shadow: 0 10px 30px rgba(49, 95, 206, 0.18);
+}
+.pricing-promo {
+  background: var(--sl-peach);
+  color: var(--sl-ink);
+}
+.pricing-promo span {
+  background: #faedce;
+  color: #8a6a2c;
+}
+.pricing-after {
+  color: var(--sl-ink);
+}
+.segmented.pricing-toggle {
+  background: #f6efe6;
+  border-color: #eee5d9;
+}
+.segmented.pricing-toggle button {
+  color: #736552;
+}
+.segmented.pricing-toggle button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--sl-ink);
+  box-shadow: 0 1px 4px #7365521f;
+}
+.pricing-save-badge {
+  background: var(--sl-mint);
+  color: #396e59;
+}
+.pricing-amount {
+  color: var(--sl-ink);
+}
+.pricing-unit,
+.pricing-payline,
+.pricing-fineprint {
+  color: #736552;
+}
+.pricing-saving {
+  color: #396e59;
+}
 
 @container (min-width:600px) {
   .provider-profile .profile-cover-stamp {
