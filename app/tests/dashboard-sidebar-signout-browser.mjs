@@ -31,20 +31,23 @@ const server = spawn(
     env: { ...process.env, VITE_DATA_BACKEND: 'local' },
   },
 );
-let serverError = '';
+let serverError = '',
+  serverOut = '';
 server.stderr.on('data', (d) => (serverError += d));
+server.stdout.on('data', (d) => (serverOut += d));
 let browser;
 try {
+  // Wait for *our* Vite to announce its address. A leftover server from a crashed run could
+  // still answer on this port (ours then exits with "port in use"), which would silently test
+  // old code, so a plain "does the port answer" check is not enough.
   let ready = false;
   for (let i = 0; i < 100; i++) {
-    try {
-      await fetch(origin);
+    if (server.exitCode !== null) throw new Error(`Vite exited: ${serverError}`);
+    if (serverOut.replace(/\x1b\[[0-9;]*m/g, '').includes(`${origin}/`)) {
       ready = true;
       break;
-    } catch {
-      if (server.exitCode !== null) throw new Error(serverError);
-      await new Promise((r) => setTimeout(r, 100));
     }
+    await new Promise((r) => setTimeout(r, 100));
   }
   assert.ok(ready, 'Vite started');
   browser = await chromium.launch({
@@ -84,6 +87,13 @@ try {
     return { context, page };
   }
 
+  // Drop routes still in flight before closing, so a late request can't crash the run
+  // ("route.fetch: Request context disposed") when testing the built demo.
+  async function closeContext(context) {
+    await context.unrouteAll({ behavior: 'ignoreErrors' });
+    await context.close();
+  }
+
   // Geometry of the sidebar and its Sign out button, in viewport coordinates.
   const measure = (page) =>
     page.evaluate(() => {
@@ -103,6 +113,8 @@ try {
         sidebarBottom: s.bottom,
         top: b.top,
         bottom: b.bottom,
+        left: b.left,
+        right: b.right,
         innerHeight: window.innerHeight,
         pageScrollY: window.scrollY,
         onTop: Boolean(hit && button.contains(hit)),
@@ -129,7 +141,21 @@ try {
     );
     check(after.bottom <= after.innerHeight, true, `${label}: Sign out is above the window edge`);
     check(after.onTop, true, `${label}: Sign out is not covered by anything`);
-    await page.locator('.sidebar .logout').click({ timeout: 5000 });
+    // overflow-y: auto also turns overflow-x into auto, so make sure nothing spills sideways.
+    check(after.scrollWidth, after.clientWidth, `${label}: sidebar has no horizontal scroll`);
+    // Scrolling back up shows the top again: the brand link is fully inside the sidebar.
+    const brandTop = await page.evaluate(() => {
+      const sidebar = document.querySelector('.sidebar');
+      sidebar.scrollTop = 0;
+      const s = sidebar.getBoundingClientRect(),
+        b = sidebar.querySelector('a').getBoundingClientRect();
+      const visible = b.top >= s.top && b.bottom <= s.bottom;
+      sidebar.scrollTop = sidebar.scrollHeight;
+      return visible;
+    });
+    check(brandTop, true, `${label}: top of the sidebar is reachable again`);
+    // Click where the button really is on screen (no automatic scroll-into-view by Playwright).
+    await page.mouse.click((after.left + after.right) / 2, (after.top + after.bottom) / 2);
     await page.waitForURL(`${origin}/login`);
     check(
       await page.evaluate(() => sessionStorage.getItem('servicelink:demo-access:v1')),
@@ -144,6 +170,7 @@ try {
     { width: 1366, height: 680 },
     { width: 1100, height: 680 },
     { width: 900, height: 680 },
+    { width: 1366, height: 300 }, // very short window: still scrolls all the way, no overlap
   ]) {
     const { context, page } = await openDashboard(viewport);
     const label = `${viewport.width}x${viewport.height}`;
@@ -154,7 +181,7 @@ try {
         true,
         `${label}: content is taller than the window, so Sign out starts below the fold`,
       );
-    await context.close();
+    await closeContext(context);
   }
 
   // 2. Admin: one extra nav row ("Provider memberships"). The local demo is never an admin, so
@@ -170,7 +197,7 @@ try {
     });
     check(await page.locator('.sidebar nav a').count(), 8, 'admin: eight nav rows');
     await assertReachable(page, 'admin 1366x680');
-    await context.close();
+    await closeContext(context);
   }
 
   // 3. The "before" bug: with the sidebar's own scroll switched off, Sign out sits below the
@@ -185,7 +212,7 @@ try {
     });
     const m = await measure(page);
     check(m.bottom > m.innerHeight, true, 'without sidebar scroll, Sign out is below the fold');
-    await context.close();
+    await closeContext(context);
   }
 
   // 4. Mobile (390px) is unchanged: the sidebar is a normal block, not a scroll box, and the
@@ -204,7 +231,7 @@ try {
     await page.locator('.mobile-signout').click();
     await page.waitForURL(`${origin}/login`);
     checks++;
-    await context.close();
+    await closeContext(context);
   }
 
   check(errors, [], 'no page errors or unexpected dialogs');
@@ -212,5 +239,11 @@ try {
   console.log(`Dashboard sidebar sign-out browser checks passed (${checks} checks).`);
 } finally {
   await browser?.close();
-  server.kill();
+  // Wait until Vite has really exited, so a run straight after this one cannot reach this
+  // old server (and its old CSS) on the same port.
+  if (server.exitCode === null) {
+    const exited = new Promise((r) => server.once('exit', r));
+    server.kill();
+    await exited;
+  }
 }
