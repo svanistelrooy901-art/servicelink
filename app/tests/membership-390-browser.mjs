@@ -105,6 +105,27 @@ const server = spawn(
 );
 let serverError = '';
 server.stderr.on('data', (d) => (serverError += d));
+// Ready only when OUR Vite process prints its own address. "Something answers on the
+// port" is not enough: a stale leftover server would make this script test old code.
+const ready = new Promise((resolve, reject) => {
+  let out = '';
+  const timer = setTimeout(
+    () => reject(new Error(`Vite did not report ${origin} within 30s:\n${out}${serverError}`)),
+    30_000,
+  );
+  server.stdout.on('data', (d) => {
+    out += d;
+    if (out.replace(/\x1b\[[0-9;]*m/g, '').includes(`${origin}/`)) {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+  server.once('exit', (code) => {
+    clearTimeout(timer);
+    reject(new Error(`Vite exited (${code}) before it was ready:\n${out}${serverError}`));
+  });
+});
+ready.catch(() => {});
 let browser;
 let checks = 0;
 const pageErrors = [],
@@ -170,16 +191,22 @@ const panel = (page) => page.locator('.membership-panel');
 const payLinks = (page) => panel(page).locator('a.membership-pay');
 const waText = (href) => new URL(href).searchParams.get('text');
 
+// Exactly one WhatsApp CTA (link or disabled button), with this label and message amount.
+async function oneCta(page, label, amount) {
+  const ctas = panel(page).locator('.membership-pay');
+  assert.equal(await ctas.count(), 1, `exactly one WhatsApp CTA (${label})`);
+  assert.equal((await ctas.innerText()).trim(), label);
+  assert.equal(
+    waText(await ctas.getAttribute('href')),
+    `Hai, saya nak bayar keahlian Service Link saya. Nama: ${profile.name}. Rujukan: ${reference}. Jumlah: ${amount}.`,
+  );
+  checks++;
+}
+const headlineText = async (card, sel) =>
+  (await card.locator(`.pricing-headline ${sel}`).innerText()).trim();
+
 try {
-  for (let i = 0; i < 100; i++) {
-    try {
-      await fetch(origin);
-      break;
-    } catch {
-      if (server.exitCode !== null) throw new Error(serverError);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
+  await ready;
   browser = await chromium.launch({
     ...(process.env.CHROMIUM_EXECUTABLE_PATH
       ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
@@ -222,6 +249,16 @@ try {
     `Hai, saya nak bayar keahlian Service Link saya. Nama: ${profile.name}. Rujukan: ${reference}. Jumlah: RM49.`,
   );
   assert.ok(!/RM9\.90|14 hari/.test(await provider.locator('body').innerText()));
+  // Never paid: the RM49 card only. No toggle, no renewal figures, no monthly unit.
+  const firstCard = panel(provider).locator('.pricing-card');
+  assert.equal(await firstCard.count(), 1);
+  assert.equal(
+    await firstCard.locator('.pricing-toggle, .pricing-unit, .pricing-saving').count(),
+    0,
+  );
+  assert.equal(await headlineText(firstCard, '.pricing-amount'), 'RM49');
+  assert.ok(!/RM29\.70|RM99|\/bulan/.test(await firstCard.innerText()), 'no renewal on first year');
+  await oneCta(provider, 'WhatsApp kami — bayar RM49 untuk 1 tahun', 'RM49');
   assert.equal(await provider.getByRole('link', { name: 'Keahlian penyedia' }).count(), 0);
   await fits(provider, 'dashboard (trial)');
   await provider.screenshot({ path: `${qa}trial-bm-390.png`, fullPage: true });
@@ -330,6 +367,49 @@ try {
   await provider.screenshot({ path: `${qa}active-yearly-bm-390.png`, fullPage: true });
   await renewalCard.locator('.pricing-toggle button').filter({ hasText: 'Setiap 3 bulan' }).click();
   assert.deepEqual(await renewals(), ['WhatsApp kami — bayar RM29.70 untuk 3 bulan']);
+  // Each toggle state: headline, exactly one CTA, and the right amount in the WhatsApp text.
+  assert.equal(await renewalCard.count(), 1);
+  assert.equal(await renewalCard.locator('.pricing-promo').count(), 0, 'no promo on renewal');
+  const quarter = renewalCard
+    .locator('.pricing-toggle button')
+    .filter({ hasText: 'Setiap 3 bulan' });
+  for (const [button, amount, unit, payline, label, wa] of [
+    [
+      yearly,
+      'RM99',
+      '/tahun',
+      'Bayar RM99 sekali setahun',
+      'WhatsApp kami — bayar RM99 untuk 1 tahun',
+      'RM99',
+    ],
+    [
+      quarter,
+      'RM9.90',
+      '/bulan',
+      'Bayar RM29.70 setiap 3 bulan',
+      'WhatsApp kami — bayar RM29.70 untuk 3 bulan',
+      'RM29.70',
+    ],
+  ]) {
+    await button.click();
+    assert.equal(await headlineText(renewalCard, '.pricing-amount'), amount);
+    assert.equal(await headlineText(renewalCard, '.pricing-unit'), unit);
+    assert.equal(await headlineText(renewalCard, '.pricing-payline'), payline);
+    assert.equal(await renewalCard.locator('.pricing-saving').count(), amount === 'RM99' ? 1 : 0);
+    assert.ok(!(await renewalCard.innerText()).includes('RM49'), 'no RM49 on renewal');
+    await oneCta(provider, label, wa);
+  }
+  // RM9.90 only inside the headline that also holds /bulan and the quarterly pay line.
+  const count = (s) => (s.match(/RM9\.90/g) ?? []).length;
+  const paired = (await provider.locator('.pricing-headline').allInnerTexts()).filter(
+    (h) => h.includes('/bulan') && h.includes('Bayar RM29.70 setiap 3 bulan'),
+  );
+  assert.equal(
+    count(await provider.locator('body').innerText()),
+    paired.reduce((n, h) => n + count(h), 0),
+    'dashboard: RM9.90 only beside /bulan and "Bayar RM29.70 setiap 3 bulan"',
+  );
+  checks++;
   await customer.reload();
   await customer.locator('form.booking-form').waitFor();
   checks++;
@@ -359,6 +439,11 @@ try {
   console.log(`Membership 390px browser test passed (${checks} checks, no outbound requests).`);
 } finally {
   await browser?.close();
-  server.kill();
+  // Wait for our server to really exit, so the next run never finds it still on the port.
+  if (server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((resolve) => server.once('exit', resolve));
+    server.kill();
+    await exited;
+  }
   await dispose();
 }

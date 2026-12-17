@@ -73,6 +73,27 @@ const server = spawn(
 );
 let serverError = '';
 server.stderr.on('data', (d) => (serverError += d));
+// Ready only when OUR Vite process prints its own address. "Something answers on the
+// port" is not enough: a stale leftover server would make this script test old code.
+const ready = new Promise((resolve, reject) => {
+  let out = '';
+  const timer = setTimeout(
+    () => reject(new Error(`Vite did not report ${origin} within 30s:\n${out}${serverError}`)),
+    30_000,
+  );
+  server.stdout.on('data', (d) => {
+    out += d;
+    if (out.replace(/\x1b\[[0-9;]*m/g, '').includes(`${origin}/`)) {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+  server.once('exit', (code) => {
+    clearTimeout(timer);
+    reject(new Error(`Vite exited (${code}) before it was ready:\n${out}${serverError}`));
+  });
+});
+ready.catch(() => {});
 let browser;
 let checks = 0;
 const pageErrors = [],
@@ -169,15 +190,7 @@ async function emptyBookingsSays(page, text) {
 }
 
 try {
-  for (let i = 0; i < 100; i++) {
-    try {
-      await fetch(origin);
-      break;
-    } catch {
-      if (server.exitCode !== null) throw new Error(serverError);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
+  await ready;
   browser = await chromium.launch({
     ...(process.env.CHROMIUM_EXECUTABLE_PATH
       ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
@@ -379,6 +392,11 @@ try {
   console.log(`BM 390px walk passed (${checks} checks, no outbound requests).`);
 } finally {
   await browser?.close();
-  server.kill();
+  // Wait for our server to really exit, so the next run never finds it still on the port.
+  if (server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((resolve) => server.once('exit', resolve));
+    server.kill();
+    await exited;
+  }
   await dispose();
 }
