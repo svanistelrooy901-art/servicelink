@@ -10,6 +10,7 @@ const src = fileURLToPath(new URL('../src/', import.meta.url));
 const bm: Record<string, string> = JSON.parse(readFileSync(join(src, 'i18n/bm.json'), 'utf8'));
 const app = readFileSync(join(src, 'App.tsx'), 'utf8');
 const page = readFileSync(join(src, 'pages/ForProvidersPage.tsx'), 'utf8');
+const card = readFileSync(join(src, 'components/PricingCard.tsx'), 'utf8');
 
 const approved: Record<string, string> = {
   'List your services. Let customers find you.':
@@ -51,9 +52,14 @@ test('step 3 does not promise email or WhatsApp notifications', () => {
 
 test('sales page stays static and adds no new RM figure', () => {
   assert.doesNotMatch(page, /repository|authClient/);
-  const figures = page.match(/RM\s?\d+(?:\.\d+)?/g) ?? [];
+  // The price card is the shared PricingCard; the page itself types no RM figure.
+  assert.ok(page.includes('<PricingCard variant="intro" />'));
+  assert.deepEqual(page.match(/RM\s?\d+(?:\.\d+)?/g) ?? [], []);
+  // The card's literal figures are the plan prices plus the derived yearly saving
+  // (4 × RM29.70 − RM99). RM9.90 is computed (RM29.70 ÷ 3), never typed.
+  const figures = card.match(/RM\s?\d+(?:\.\d+)?/g) ?? [];
   assert.ok(figures.length > 0);
-  for (const f of figures) assert.ok(['RM49', 'RM29.70', 'RM99'].includes(f), f);
+  for (const f of figures) assert.ok(['RM49', 'RM29.70', 'RM99', 'RM19.80'].includes(f), f);
 });
 
 test('exactly two signup CTAs (hero and final)', () => {

@@ -194,14 +194,26 @@ try {
   await owner.goto(`${origin}/signup`);
   await owner.getByText(TAGLINE_BM, { exact: true }).waitFor();
   const signupText = await owner.locator('body').innerText();
+  // The pricing card's renewal toggle replaced the old "Perbaharui pada RM29.70 ..." line.
   for (const s of [
     'RM49 untuk tahun pertama anda',
-    'Perbaharui pada RM29.70 setiap 3 bulan, atau RM99 setahun — ikut kesesuaian anda.',
+    'Bayar RM29.70 setiap 3 bulan',
     'Bayar terus melalui pindahan bank atau QR — tiada kad diperlukan untuk mula percubaan anda.',
     'Percubaan 45 hari anda bermula sebaik sahaja anda mengesahkan emel anda.',
   ])
     assert.ok(signupText.includes(s), s);
-  assert.ok(!/RM9\.90|14 hari/.test(signupText), 'superseded offers are gone');
+  assert.ok(!/14 hari/.test(signupText), 'superseded offers are gone');
+  // Handover section 3: no monthly plan. RM9.90 may appear only as the quarterly
+  // calculation (RM29.70 ÷ 3), with "/bulan" and the quarterly line in the same block.
+  const nineNinety = (s) => (s.match(/RM9\.90/g) ?? []).length;
+  const paired = (await owner.locator('.pricing-headline').allInnerTexts()).filter(
+    (h) => h.includes('/bulan') && h.includes('Bayar RM29.70 setiap 3 bulan'),
+  );
+  assert.equal(
+    nineNinety(signupText),
+    paired.reduce((n, h) => n + nineNinety(h), 0),
+    'RM9.90 only appears next to /bulan and "Bayar RM29.70 setiap 3 bulan"',
+  );
   await noEnglishJargon(owner, '/signup');
   await owner.screenshot({ path: `${qa}signup-bm-390.png`, fullPage: true });
 

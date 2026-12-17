@@ -28,6 +28,7 @@ test('sales page makes no network or backend calls', () => {
     '../assets/marketplace-hero.jpg',
     '../components/ServiceLinkBrand',
     '../hooks/useAuth',
+    '../components/PricingCard',
   ];
   for (const i of imports) assert.ok(allowed.includes(i), `unexpected import ${i}`);
 });

@@ -315,12 +315,21 @@ try {
   await provider.goto(`${origin}/dashboard`);
   await panel(provider).getByText('Keahlian anda aktif sehingga', { exact: false }).waitFor();
   assert.equal((await panel(provider).locator('.membership-badge').innerText()).trim(), 'Aktif');
-  const renewals = (await payLinks(provider).allInnerTexts()).map((s) => s.trim());
-  assert.deepEqual(renewals, [
-    'WhatsApp kami — bayar RM29.70 untuk 3 bulan',
-    'WhatsApp kami — bayar RM99 untuk 1 tahun',
-  ]);
+  // The renewal toggle starts on "every 3 months" and shows one WhatsApp CTA at a time;
+  // a renewal never shows the RM49 first-year promo.
+  const renewalCard = panel(provider).locator('.pricing-card');
+  assert.ok(!(await renewalCard.innerText()).includes('RM49'), 'no RM49 on renewal');
+  const renewals = async () => (await payLinks(provider).allInnerTexts()).map((s) => s.trim());
+  assert.deepEqual(await renewals(), ['WhatsApp kami — bayar RM29.70 untuk 3 bulan']);
   await provider.screenshot({ path: `${qa}active-bm-390.png`, fullPage: true });
+  const yearly = renewalCard.locator('.pricing-toggle button').filter({ hasText: 'Setahun' });
+  await yearly.click();
+  assert.equal(await yearly.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await renewals(), ['WhatsApp kami — bayar RM99 untuk 1 tahun']);
+  await fits(provider, 'dashboard (renewal, yearly)');
+  await provider.screenshot({ path: `${qa}active-yearly-bm-390.png`, fullPage: true });
+  await renewalCard.locator('.pricing-toggle button').filter({ hasText: 'Setiap 3 bulan' }).click();
+  assert.deepEqual(await renewals(), ['WhatsApp kami — bayar RM29.70 untuk 3 bulan']);
   await customer.reload();
   await customer.locator('form.booking-form').waitFor();
   checks++;

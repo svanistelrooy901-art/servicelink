@@ -38,6 +38,8 @@ const copy = {
     headline: 'List your services. Let customers find you.',
     subhead: '45 days free trial, no credit card needed.',
     cta: 'Create your free account',
+    yearly: 'Yearly',
+    quarterLine: 'Pay RM29.70 every 3 months',
     steps: [
       'Sign up and complete your profile',
       'Customers find you on Service Link',
@@ -57,6 +59,8 @@ const copy = {
     headline: 'Senaraikan perkhidmatan anda. Biar pelanggan jumpa anda.',
     subhead: '45 hari percubaan percuma, tiada kad kredit diperlukan.',
     cta: 'Buat akaun percuma',
+    yearly: 'Setahun',
+    quarterLine: 'Bayar RM29.70 setiap 3 bulan',
     steps: [
       'Daftar akaun & lengkapkan profil anda',
       'Pelanggan jumpa anda di Service Link',
@@ -163,11 +167,26 @@ try {
         checks++;
       }
 
-      const price = await page.locator('.provider-sales-price').innerText();
-      for (const figure of ['RM49', 'RM29.70', 'RM99', '45']) {
+      // The renewal toggle starts on "every 3 months": RM49 promo, RM9.90 only next to
+      // the RM29.70 quarterly line. RM99 shows once the yearly side is picked.
+      const priceCard = page.locator('.provider-sales-price');
+      const price = await priceCard.innerText();
+      for (const figure of ['RM49', 'RM29.70', 'RM9.90', c.quarterLine, '45']) {
         assert.ok(price.includes(figure), `${tag} price card missing ${figure}`);
         checks++;
       }
+      await priceCard.screenshot({ path: `${qa}price-card-${width}-${lang}-quarter.png` });
+      const yearly = priceCard.locator('.pricing-toggle button').filter({ hasText: c.yearly });
+      await yearly.click();
+      assert.equal(await yearly.getAttribute('aria-pressed'), 'true', `${tag} yearly pressed`);
+      const yearPrice = await priceCard.innerText();
+      for (const figure of ['RM49', 'RM99', 'RM19.80']) {
+        assert.ok(yearPrice.includes(figure), `${tag} yearly card missing ${figure}`);
+        checks++;
+      }
+      assert.ok(!yearPrice.includes('RM9.90'), `${tag} RM9.90 only on the quarterly side`);
+      checks++;
+      await priceCard.screenshot({ path: `${qa}price-card-${width}-${lang}-year.png` });
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         `${tag} horizontal overflow`,

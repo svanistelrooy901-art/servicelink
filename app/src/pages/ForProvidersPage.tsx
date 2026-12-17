@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Check } from 'lucide-react';
 import marketHeroPhoto from '../assets/marketplace-hero.jpg';
 import { ServiceLinkBrand } from '../components/ServiceLinkBrand';
+import { PricingCard } from '../components/PricingCard';
 import { useAuth } from '../hooks/useAuth';
 export function ForProvidersPage() {
   const { user } = useAuth();
@@ -67,16 +68,7 @@ export function ForProvidersPage() {
         <section className="access-card provider-sales-price">
           <h2>{t('Make your services easy to find.')}</h2>
           <p>{t('One plan. All MVP features. 45-day free trial for new providers.')}</p>
-          <div className="price-note">
-            {t('RM49 for your first year')}
-            <br />
-            <strong>
-              {t('Renew at RM29.70 every 3 months, or RM99 a year — whichever suits you.')}
-            </strong>
-            <small>
-              {t('Pay us directly by bank transfer or QR — no card needed to start your trial.')}
-            </small>
-          </div>
+          <PricingCard variant="intro" />
           <p className="tiny">{t('Your 45-day trial starts once you confirm your email.')}</p>
         </section>
         <div className="provider-sales-cta">
