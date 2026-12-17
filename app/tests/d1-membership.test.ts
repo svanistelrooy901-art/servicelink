@@ -423,12 +423,20 @@ test('GET /api/membership/qr: fixed R2 key, image types only, media headers', as
   const token = await session(p.id);
   assert.equal((await get('/api/membership/qr')).status, 401);
   assert.equal((await get('/api/membership/qr', token)).status, 404, 'no R2 binding');
-  const store = new Map<string, { body: string; type?: string }>();
+  const store = new Map<string, { body: string | Uint8Array; type?: string }>();
   const meta = (o: { type?: string }) => (o.type ? { contentType: o.type } : {});
   const media = {
-    get: async (key: string) => {
+    // Honours range.length (the worker's byte sniff), like R2's ranged get.
+    get: async (key: string, options?: { range?: { length?: number } }) => {
       const o = store.get(key);
-      return o ? { body: new Response(o.body).body!, httpMetadata: meta(o) } : null;
+      if (!o) return null;
+      const bytes = new Uint8Array(await new Response(o.body).arrayBuffer());
+      const part = options?.range?.length ? bytes.slice(0, options.range.length) : bytes;
+      return {
+        body: new Response(part).body!,
+        arrayBuffer: async () => part.buffer,
+        httpMetadata: meta(o),
+      };
     },
     head: async (key: string) => {
       const o = store.get(key);
@@ -456,6 +464,154 @@ test('GET /api/membership/qr: fixed R2 key, image types only, media headers', as
     assert.equal((await get('/api/membership/qr', token, target)).status, 404, String(type));
     assert.equal(await qrFlag(), false, String(type));
   }
+});
+
+test('GET /api/membership/qr: untyped or octet-stream upload is served by its PNG/JPEG/WebP bytes', async () => {
+  const p = await provider();
+  const token = await session(p.id);
+  const store = new Map<string, { body: Uint8Array; type?: string }>();
+  const meta = (o: { type?: string }) => (o.type ? { contentType: o.type } : {});
+  const ranges: (number | undefined)[] = [];
+  const media = {
+    get: async (key: string, options?: { range?: { length?: number } }) => {
+      ranges.push(options?.range?.length);
+      const o = store.get(key);
+      if (!o) return null;
+      const part = options?.range?.length ? o.body.slice(0, options.range.length) : o.body;
+      return {
+        body: new Response(part).body!,
+        arrayBuffer: async () => part.buffer,
+        httpMetadata: meta(o),
+      };
+    },
+    head: async (key: string) => {
+      const o = store.get(key);
+      return o ? { httpMetadata: meta(o) } : null;
+    },
+  } as unknown as R2Bucket;
+  const target = { ...env, MEDIA: media } as Env;
+  const qrFlag = async () =>
+    (await json(await get('/api/membership', token, target))).body.payment.qr;
+  const enc = (t: string) => new TextEncoder().encode(t);
+  const bytes = (...b: number[]) => new Uint8Array([...b, 0x00, 0x01, 0x02, 0x03]);
+  const images: [string, Uint8Array][] = [
+    ['image/png', bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)],
+    ['image/jpeg', bytes(0xff, 0xd8, 0xff, 0xe0)],
+    ['image/webp', bytes(0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50)],
+  ];
+  for (const stored of [undefined, 'application/octet-stream']) {
+    for (const [type, body] of images) {
+      store.set('sl-membership/payment-qr', { body, type: stored });
+      const r = await get('/api/membership/qr', token, target);
+      assert.equal(r.status, 200, `${stored} ${type}`);
+      assert.equal(r.headers.get('Content-Type'), type);
+      assert.equal(r.headers.get('Cache-Control'), 'no-store');
+      assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
+      assert.equal(r.headers.get('Referrer-Policy'), 'no-referrer');
+      assert.deepEqual(new Uint8Array(await r.arrayBuffer()), body, 'full body, not the probe');
+      assert.equal(await qrFlag(), true, `${stored} ${type}`);
+    }
+    // Not one of the three signatures (text, SVG, truncated PNG, RIFF non-WebP, empty): 404.
+    for (const body of [
+      enc('hello, not an image'),
+      enc('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+      new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x41, 0x56, 0x49, 0x20]),
+      new Uint8Array([]),
+    ]) {
+      store.set('sl-membership/payment-qr', { body, type: stored });
+      assert.equal((await get('/api/membership/qr', token, target)).status, 404, String(stored));
+      assert.equal(await qrFlag(), false, String(stored));
+    }
+  }
+  // A correctly typed upload skips the byte probe: only the full-body get runs.
+  ranges.length = 0;
+  store.set('sl-membership/payment-qr', { body: images[0][1], type: 'image/png' });
+  assert.equal((await get('/api/membership/qr', token, target)).status, 200);
+  assert.deepEqual(ranges, [undefined]);
+  // A stored non-image type is sniffed too, but only the three image signatures pass.
+  store.set('sl-membership/payment-qr', { body: enc('<html></html>'), type: 'text/html' });
+  assert.equal((await get('/api/membership/qr', token, target)).status, 404);
+});
+
+test('GET /api/membership/qr: sniff needs every signature byte; near-misses 404 and the flag agrees', async () => {
+  const p = await provider();
+  const token = await session(p.id);
+  const store = new Map<string, { body: Uint8Array; type?: string }>();
+  const meta = (o: { type?: string }) => (o.type ? { contentType: o.type } : {});
+  const ranges: (number | undefined)[] = [];
+  const media = {
+    get: async (key: string, options?: { range?: { length?: number } }) => {
+      ranges.push(options?.range?.length);
+      const o = store.get(key);
+      if (!o) return null;
+      const part = options?.range?.length ? o.body.slice(0, options.range.length) : o.body;
+      return {
+        body: new Response(part).body!,
+        arrayBuffer: async () => part.buffer,
+        httpMetadata: meta(o),
+      };
+    },
+    head: async (key: string) => {
+      const o = store.get(key);
+      return o ? { httpMetadata: meta(o) } : null;
+    },
+  } as unknown as R2Bucket;
+  const target = { ...env, MEDIA: media } as Env;
+  const qrFlag = async () =>
+    (await json(await get('/api/membership', token, target))).body.payment.qr;
+  const pad = (b: number[]) => new Uint8Array([...b, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66]);
+  // Checked byte positions per signature (WebP bytes 4-7 are the RIFF size, not checked).
+  const sigs: [string, number[], number[]][] = [
+    ['image/png', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], [0, 1, 2, 3, 4, 5, 6, 7]],
+    ['image/jpeg', [0xff, 0xd8, 0xff], [0, 1, 2]],
+    [
+      'image/webp',
+      [0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50],
+      [0, 1, 2, 3, 8, 9, 10, 11],
+    ],
+  ];
+  // Route status and the /api/membership flag must agree for the same stored object.
+  const expectServed = async (body: Uint8Array, want: string | null, label: string) => {
+    store.set('sl-membership/payment-qr', { body, type: 'application/octet-stream' });
+    const r = await get('/api/membership/qr', token, target);
+    const flag = await qrFlag();
+    if (want) {
+      assert.equal(r.status, 200, label);
+      assert.equal(r.headers.get('Content-Type'), want, label);
+      assert.deepEqual(new Uint8Array(await r.arrayBuffer()), body, label);
+      assert.equal(flag, true, label);
+    } else {
+      assert.equal(r.status, 404, label);
+      assert.equal(flag, false, label);
+    }
+  };
+  for (const [type, sig, checked] of sigs) {
+    // Exact signature with nothing after it is still that image type.
+    await expectServed(new Uint8Array(sig), type, `${type} exact`);
+    // Any single checked byte wrong: not that type (and not mistaken for another).
+    for (const i of checked) {
+      const wrong = [...sig];
+      wrong[i] = wrong[i] ^ 0x01;
+      await expectServed(pad(wrong), null, `${type} byte ${i} flipped`);
+    }
+    // One byte short of the full signature: no false positive.
+    await expectServed(new Uint8Array(sig.slice(0, -1)), null, `${type} one byte short`);
+  }
+  // Starts like PNG, then garbage.
+  await expectServed(pad([0x89, 0x50, 0x41, 0x42, 0x43]), null, 'png prefix then garbage');
+  await expectServed(new Uint8Array([0x89, 0x50]), null, 'two-byte png prefix');
+  // A RIFF/WAVE audio file is RIFF but not WebP.
+  const wave = [0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0, 0x57, 0x41, 0x56, 0x45];
+  await expectServed(pad(wave), null, 'RIFF WAVE');
+  // The sniff reads only the first 16 bytes, never the whole (possibly large) upload.
+  ranges.length = 0;
+  store.set('sl-membership/payment-qr', {
+    body: new Uint8Array([0xff, 0xd8, 0xff, ...new Array(4096).fill(0x20)]),
+    type: 'application/octet-stream',
+  });
+  assert.equal((await get('/api/membership/qr', token, target)).status, 200);
+  assert.deepEqual(ranges, [16, undefined], 'one 16-byte probe, then the full body');
 });
 
 test('admin routes: 401 signed out, 403 for a non-admin (D1 flag read fresh every call)', async () => {
