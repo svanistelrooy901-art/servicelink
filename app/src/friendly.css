@@ -793,49 +793,61 @@ td {
   color: #736552;
 }
 .pricing-card {
-  border-color: #eee5d9;
+  --pricing-ink: #05070a;
+  --pricing-text: #0b1220;
+  --pricing-sub: #4a5668;
+  --pricing-line: #e1e7ef;
+  --pricing-track: #f3f6fa;
+  --pricing-mint: #75f8e8;
+  --pricing-blue: #3ab4ff;
+  --pricing-pill-bg: #ddf7f3;
+  --pricing-pill-text: #0b6b60;
+  border-color: var(--pricing-line);
   background: #fff;
-  color: #736552;
-  box-shadow: 0 4px 18px #7365520d;
+  color: var(--pricing-sub);
+  box-shadow: none;
+}
+.access-card .pricing-card {
+  border-color: var(--pricing-blue);
+  box-shadow: 0 10px 30px rgb(58 180 255 / 18%);
 }
 .pricing-promo {
-  background: var(--sl-peach);
-  color: var(--sl-ink);
-}
-.pricing-promo span {
-  background: #faedce;
-  color: #8a6a2c;
+  background: var(--pricing-pill-bg);
+  color: var(--pricing-pill-text);
 }
 .pricing-after {
-  color: #9a8a75;
+  color: var(--pricing-text);
 }
 .segmented.pricing-toggle {
-  background: #f6efe6;
+  background: var(--pricing-track);
+  border-color: var(--pricing-line);
 }
 .segmented.pricing-toggle button {
-  color: #8a7a66;
+  background: transparent;
+  color: var(--pricing-sub);
 }
 .segmented.pricing-toggle button[aria-pressed='true'] {
-  background: #fff;
-  color: var(--sl-ink);
-  box-shadow: 0 1px 4px #7365521f;
+  background: linear-gradient(90deg, var(--pricing-mint), var(--pricing-blue));
+  color: var(--pricing-ink);
+  box-shadow: none;
 }
 .pricing-save-badge {
-  background: var(--sl-mint);
-  color: #396e59;
+  background: var(--pricing-pill-bg);
+  color: var(--pricing-pill-text);
+}
+.segmented.pricing-toggle button[aria-pressed='true'] .pricing-save-badge {
+  background: #fff;
 }
 .pricing-amount {
-  color: var(--sl-ink);
+  color: var(--pricing-ink);
 }
 .pricing-unit,
-.pricing-payline {
-  color: #736552;
+.pricing-payline,
+.pricing-fineprint {
+  color: var(--pricing-sub);
 }
 .pricing-saving {
-  color: #396e59;
-}
-.pricing-fineprint {
-  color: #9a8a75;
+  color: var(--pricing-pill-text);
 }
 
 @container (min-width:600px) {
