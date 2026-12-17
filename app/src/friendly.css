@@ -793,61 +793,52 @@ td {
   color: #736552;
 }
 .pricing-card {
-  --pricing-ink: #05070a;
-  --pricing-text: #0b1220;
-  --pricing-sub: #4a5668;
-  --pricing-line: #e1e7ef;
-  --pricing-track: #f3f6fa;
-  --pricing-mint: #75f8e8;
-  --pricing-blue: #3ab4ff;
-  --pricing-pill-bg: #ddf7f3;
-  --pricing-pill-text: #0b6b60;
-  border-color: var(--pricing-line);
+  border-color: #eee5d9;
   background: #fff;
-  color: var(--pricing-sub);
-  box-shadow: none;
+  color: #736552;
+  box-shadow: 0 4px 18px #7365520d;
 }
 .access-card .pricing-card {
-  border-color: var(--pricing-blue);
-  box-shadow: 0 10px 30px rgb(58 180 255 / 18%);
+  border-color: var(--sl-blue);
+  box-shadow: 0 10px 30px rgba(49, 95, 206, 0.18);
 }
 .pricing-promo {
-  background: var(--pricing-pill-bg);
-  color: var(--pricing-pill-text);
+  background: var(--sl-peach);
+  color: var(--sl-ink);
+}
+.pricing-promo span {
+  background: #faedce;
+  color: #8a6a2c;
 }
 .pricing-after {
-  color: var(--pricing-text);
+  color: var(--sl-ink);
 }
 .segmented.pricing-toggle {
-  background: var(--pricing-track);
-  border-color: var(--pricing-line);
+  background: #f6efe6;
+  border-color: #eee5d9;
 }
 .segmented.pricing-toggle button {
-  background: transparent;
-  color: var(--pricing-sub);
+  color: #736552;
 }
 .segmented.pricing-toggle button[aria-pressed='true'] {
-  background: linear-gradient(90deg, var(--pricing-mint), var(--pricing-blue));
-  color: var(--pricing-ink);
-  box-shadow: none;
+  background: #fff;
+  color: var(--sl-ink);
+  box-shadow: 0 1px 4px #7365521f;
 }
 .pricing-save-badge {
-  background: var(--pricing-pill-bg);
-  color: var(--pricing-pill-text);
-}
-.segmented.pricing-toggle button[aria-pressed='true'] .pricing-save-badge {
-  background: #fff;
+  background: var(--sl-mint);
+  color: #396e59;
 }
 .pricing-amount {
-  color: var(--pricing-ink);
+  color: var(--sl-ink);
 }
 .pricing-unit,
 .pricing-payline,
 .pricing-fineprint {
-  color: var(--pricing-sub);
+  color: #736552;
 }
 .pricing-saving {
-  color: var(--pricing-pill-text);
+  color: #396e59;
 }
 
 @container (min-width:600px) {
