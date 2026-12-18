@@ -309,6 +309,10 @@ Sources:
 - https://faq.whatsapp.com/5913398998672934
 - https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing
 
+### 9a. Staging vs. production — decided 14 Dec 2026
+
+Mamu, relayed, 14 Dec 2026: finish all functions and features on staging first, then move to a **separate Worker** for production — not one Worker switched between modes by an environment flag. Staging and production will be two independent Cloudflare Workers, each with its own D1 database, R2 bucket and secrets. The full plan (what resources, what secrets, what's still an open question for Mamu, sequencing) is in `docs/PRODUCTION_SETUP.md` — nothing in that plan has been created yet; it needs Mamu's approval first, same as any other deployment under this repo's hard rules.
+
 ## 10. AdvisorLink source access and baseline
 
 Source: **svanistelrooy901-art/advisorlink**, private repository.
