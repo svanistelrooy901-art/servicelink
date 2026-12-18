@@ -18,7 +18,7 @@ The code currently treats "staging" as the only valid environment — `configure
 - `app/worker/index.ts`'s `configured()` gate needs to accept `SL_ENVIRONMENT === 'production'` as well as `'staging'` (not instead of — staging must keep working). Decide at the same time whether any behavior should actually differ by environment value (e.g. the `noindex` response header, described below) or whether the two environments differ only in which secrets/database/bucket they're wired to.
 
 ### 2. New Cloudflare resources (separate from every staging resource)
-- A new Worker — suggested name `servicelink` or `servicelink-production` (Mamu's choice; this is user-facing in the sense that it may end up in the URL).
+- A new Worker — named `servicelink-production` (Mamu's decision, 18 Dec 2026).
 - A new D1 database (fresh, empty — see "Data" below), with migrations `0001`–`0004` applied once, in order, the same as staging's history.
 - A new, separate R2 bucket for production media (never the staging bucket `servicelink-staging-media-apac`), private, no public access — same posture as staging.
 - A new `wrangler.production-d1.jsonc`, modeled closely on `app/wrangler.staging-d1.jsonc`, pointing at the new Worker/D1/R2 names and setting `SL_ENVIRONMENT: "production"`.
@@ -31,19 +31,19 @@ The code currently treats "staging" as the only valid environment — `configure
 
 ### 4. New GitHub environment and deploy workflow
 - A new GitHub environment, e.g. `servicelink-production`, separate from `servicelink-staging` — same pattern as the existing one-time setup in `docs/STAGING_SETUP.md`: environment secrets for `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (can be the same Cloudflare account — Workers are namespaced by name within it, so no conflict), and `BREVO_API_KEY`.
-- **Recommended, given this is now real money and real users**: turn on "Required reviewers" on this environment and name Mamu, so every production deploy run waits for his explicit approval click in GitHub, on top of him having to start the run at all. Staging doesn't have this; production should.
+- **Decided by Mamu, 18 Dec 2026**: no "Required reviewers" gate on this environment. A production deploy run works the same way a staging deploy does today — Mamu starting the workflow run is itself the approval; there's no second, separate click to wait for inside GitHub.
 - A new workflow file, `.github/workflows/sl-production-deploy.yml`, closely mirroring `sl-staging-deploy.yml` (same steps: install, lint, test, build, migrate, deploy, smoke-test) but targeting the new environment/config, and only runnable from `main` (same branch-allowlist pattern already used for staging).
 
 ### 5. Data: fresh start, not a migration
-- Recommendation: production D1 starts completely empty (migrations applied, no rows). None of staging's fictional/UAT provider accounts, bookings, or test memberships should be copied over — they're fictional by design and some contain deliberately fake data that has no place in a real database.
+- **Decided by Mamu, 18 Dec 2026**: production D1 starts completely empty (migrations applied, no rows). None of staging's fictional/UAT provider accounts, bookings, or test memberships are copied over — they're fictional by design and some contain deliberately fake data that has no place in a real database.
 - Real test customers for the pilot sign up fresh, for real, on production.
 
-### 6. Decided by Mamu, 14 Dec 2026 (relayed)
-- **Domain**: `servicelink.digitalsambal.space` — a custom domain, not the default `*.workers.dev` subdomain. This needs adding in the Cloudflare dashboard (Workers & Pages → the new production Worker → Settings → Domains & Routes → Custom Domains) once the Worker exists, plus the matching DNS record on the `digitalsambal.space` zone (already in use for the Brevo sending domain, so Mamu already controls it there).
-- **Search-engine indexing**: keep `X-Robots-Tag: noindex` on production while it's a small invite-only pilot — remove it only when Mamu is ready for the public/search engines to find it.
-
-### 7. Still open
-- **Worker name**: `servicelink` vs `servicelink-production` vs something else — purely Mamu's naming preference, doesn't affect the domain above (the custom domain is what testers actually see; the Worker's own name is internal).
+### 6. Decided by Mamu
+- **Worker name** (18 Dec 2026): `servicelink-production`.
+- **Domain** (14 Dec 2026): `servicelink.digitalsambal.space` — a custom domain, not the default `*.workers.dev` subdomain. This needs adding in the Cloudflare dashboard (Workers & Pages → the new production Worker → Settings → Domains & Routes → Custom Domains) once the Worker exists, plus the matching DNS record on the `digitalsambal.space` zone (already in use for the Brevo sending domain, so Mamu already controls it there).
+- **Search-engine indexing** (14 Dec 2026): keep `X-Robots-Tag: noindex` on production while it's a small invite-only pilot — remove it only when Mamu is ready for the public/search engines to find it.
+- **Data on first launch** (18 Dec 2026): fresh/empty, see part 5 above.
+- **Deploy approval gate** (18 Dec 2026): no "Required reviewers" step, see part 4 above.
 
 ## Still outstanding regardless of this plan
 
@@ -54,5 +54,5 @@ Two items from the earlier pre-launch checklist are unrelated to staging-vs-prod
 ## Sequencing, once Mamu approves this plan
 
 1. Keep building and shipping features to staging as normal (unchanged).
-2. When Mamu says to proceed: create the Cloudflare resources in part 2, set the secrets in part 3 (values from Mamu, entered directly in Cloudflare/GitHub — never in git or chat), add the GitHub environment and workflow in part 4, make the small code change in part 1 (reviewed and tested like any other change), then run the new workflow once by hand with Mamu's approval.
+2. When Mamu says to proceed: create the Cloudflare resources in part 2, set the secrets in part 3 (values from Mamu, entered directly in Cloudflare/GitHub — never in git or chat), add the GitHub environment and workflow in part 4, make the small code change in part 1 (reviewed and tested like any other change), then run the new workflow once, the same way staging deploys run today: only when Mamu says so, with no separate in-GitHub approval click (per the decision in part 4).
 3. From then on, a feature that's done on staging gets promoted to production as its own explicit, separate deploy — same code, different target — only when Mamu says so for that deploy, same as staging deploys work today.
