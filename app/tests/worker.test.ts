@@ -198,13 +198,19 @@ test('media transport validates content, re-encodes, stores R2 objects and clean
       }),
     },
   } as unknown as Env;
-  const upload = (value: BodyInit, type = 'image/webp') =>
+  const upload = (value: BodyInit, type = 'image/webp', kind = 'gallery') =>
     new Request(env.SL_APP_ORIGIN + '/api/media/upload', {
       method: 'POST',
-      headers: { 'Content-Type': type, 'X-SL-Media-Kind': 'gallery' },
+      headers: { 'Content-Type': type, 'X-SL-Media-Kind': kind },
       body: value,
     });
   await assert.rejects(media(upload('<svg/>', 'image/svg+xml'), bindings, rpc, access), /WebP/);
+  // Inherited property names are not media kinds (they would skip the byte cap).
+  for (const kind of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'not-a-kind'])
+    await assert.rejects(media(upload(new Uint8Array(200000), 'image/webp', kind), bindings, rpc, access), {
+      status: 415,
+      message: 'Upload a compressed WebP image.',
+    });
   await assert.rejects(media(upload(new Uint8Array(90001)), bindings, rpc, access), /too large/);
   const saved = await media(upload(bytes), bindings, rpc, access);
   assert.equal(saved.status, 201);

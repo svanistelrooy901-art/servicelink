@@ -159,6 +159,10 @@ test('deposit flow: accept holds the slot, customer claims, owner verifies, over
   const verified = bookingIn(await write('action', { id: paidId, action: 'verify' }), paidId);
   assert.equal(verified.status, 'confirmed');
   assert.equal(verified.paymentStatus, 'provider_verified');
+  // The workspace (all the provider's bookings) and the customer read (one booking) list the same events.
+  assert.ok(verified.events.length >= 3);
+  const read = (await (await post('/api/booking/read', { id: paidId, token: paidToken })).json()) as any;
+  assert.deepEqual(read.events, verified.events);
 });
 
 test('owner cancel flags a refund and frees the slot for a new request', async () => {
@@ -234,6 +238,8 @@ test('media registry: reserve, finish, owner-only QR access, public profile pict
   const qr = uuid();
   const key = await rpc('sl_media_reserve', { p_id: qr, p_owner: OWNER.id, p_kind: 'qr', p_bytes: 1000 });
   assert.equal(key, `${OWNER.id}/${qr}.webp`);
+  for (const kind of ['constructor', '__proto__', 'toString'])
+    await assert.rejects(rpc('sl_media_reserve', { p_id: uuid(), p_owner: OWNER.id, p_kind: kind, p_bytes: 1000 }), { message: 'Invalid media size.' });
   assert.equal(await rpc('sl_media_access', { p_id: qr, p_owner: OWNER.id }), null, 'pending uploads are not readable');
   await rpc('sl_media_finish', { p_id: qr, p_owner: OWNER.id, p_state: 'ready' });
   await assert.rejects(rpc('sl_media_finish', { p_id: qr, p_owner: OWNER.id, p_state: 'ready' }), { message: 'Media upload unavailable.' });
