@@ -125,11 +125,14 @@ export async function authRoutes(request: Request, env: Env, rpc: Rpc, fetcher: 
   if (path === '/api/auth/login') {
     await limit(`login:${ip}`, 10, 5 * MINUTE);
     const email = normalizeEmail(body.email);
-    if (email) await limit(`login-email:${email}`, 20, HOUR);
     const grant =
       email && typeof body.password === 'string' && body.password.length <= 1024 ? await login(db, email, body.password, now) : null;
-    if (!grant) return reply({ error: 'Email or password is incorrect. Please try again.', code: 'invalid_credentials' }, 401);
-    return reply(grant);
+    if (grant) return reply(grant);
+    // The per-email limit counts failed attempts only, so someone who knows only the
+    // address cannot lock its owner out. login() has already derived one hash whether or
+    // not the account exists, and unknown and wrong-password attempts both count here.
+    if (email) await limit(`login-email:${email}`, 20, HOUR);
+    return reply({ error: 'Email or password is incorrect. Please try again.', code: 'invalid_credentials' }, 401);
   }
   if (path === '/api/auth/verify' || path === '/api/auth/recover') {
     await limit(`link:${ip}`, 20, 10 * MINUTE);

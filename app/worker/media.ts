@@ -26,9 +26,10 @@ export async function media(
       gallery: { max: 1200, bytes: 90000 },
     };
     const kind = request.headers.get('X-SL-Media-Kind') as keyof typeof kinds;
-    const config = kinds[kind];
-    if (!config || request.headers.get('content-type') !== 'image/webp')
+    // Own keys only: names like "constructor" or "__proto__" must not resolve to built-ins.
+    if (!kind || !Object.hasOwn(kinds, kind) || request.headers.get('content-type') !== 'image/webp')
       throw new ApiError(415, 'Upload a compressed WebP image.');
+    const config = kinds[kind];
     const reader = request.body?.getReader();
     if (!reader) throw new ApiError(400, 'Choose an image.');
     let size = 0;

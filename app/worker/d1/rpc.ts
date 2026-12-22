@@ -190,13 +190,22 @@ function bookingJson(b: Row, events: Row[], now: number) {
   };
 }
 
-async function eventsFor(db: D1Database, ids: string[]) {
+/**
+ * Events grouped by booking, for one booking or for all of a provider's bookings.
+ * The provider case uses a subquery, so the bound-parameter count stays at one however
+ * many bookings the provider has (D1 caps bound parameters per query).
+ */
+async function eventsFor(db: D1Database, filter: { bookingId: string } | { providerId: string }) {
   const byBooking = new Map<string, Row[]>();
-  if (!ids.length) return byBooking;
-  const { results } = await db
-    .prepare(`SELECT booking_id, action, occurred_at FROM sl_booking_events WHERE booking_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`)
-    .bind(...ids)
-    .all<Row>();
+  const statement =
+    'bookingId' in filter
+      ? db.prepare('SELECT booking_id, action, occurred_at FROM sl_booking_events WHERE booking_id = ?1 ORDER BY id').bind(filter.bookingId)
+      : db
+          .prepare(
+            'SELECT booking_id, action, occurred_at FROM sl_booking_events WHERE booking_id IN (SELECT id FROM sl_bookings WHERE provider_id = ?1) ORDER BY id',
+          )
+          .bind(filter.providerId);
+  const { results } = await statement.all<Row>();
   for (const e of results) byBooking.set(e.booking_id, [...(byBooking.get(e.booking_id) ?? []), e]);
   return byBooking;
 }
@@ -226,7 +235,7 @@ async function workspace(db: D1Database, ownerId: string, now: number) {
   ]);
   const s = settings.results[0] as unknown as Settings;
   const rows = bookings.results as Row[];
-  const events = await eventsFor(db, rows.map((b) => b.id));
+  const events = await eventsFor(db, { providerId: ownerId });
   const invoice = parse<Row>(s.invoice_template, {});
   return {
     revision: s.revision,
@@ -248,7 +257,7 @@ async function customerRead(db: D1Database, id: unknown, tokenHash: unknown, now
   if (typeof id !== 'string' || typeof tokenHash !== 'string' || !hex64.test(tokenHash)) return null;
   const b = await db.prepare('SELECT * FROM sl_bookings WHERE id = ?1 AND customer_token_hash = ?2').bind(id, tokenHash).first<Row>();
   if (!b) return null;
-  return bookingJson(b, (await eventsFor(db, [b.id])).get(b.id) ?? [], now);
+  return bookingJson(b, (await eventsFor(db, { bookingId: b.id })).get(b.id) ?? [], now);
 }
 
 async function availability(db: D1Database, slug: unknown, now: number) {
@@ -640,7 +649,7 @@ async function limitedRead(
 const mediaLimits: Record<string, number> = { portrait: 135000, qr: 135000, banner: 165000, gallery: 90000 };
 
 async function mediaReserve(db: D1Database, id: unknown, owner: unknown, kind: unknown, bytes: unknown, now: number) {
-  if (typeof id !== 'string' || typeof owner !== 'string' || typeof kind !== 'string' || !(kind in mediaLimits) || !isInt(bytes, 1, mediaLimits[kind]))
+  if (typeof id !== 'string' || typeof owner !== 'string' || typeof kind !== 'string' || !Object.hasOwn(mediaLimits, kind) || !isInt(bytes, 1, mediaLimits[kind]))
     fail('Invalid media size.');
   const key = `${owner}/${id}.webp`;
   await run(db, [

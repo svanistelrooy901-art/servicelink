@@ -164,7 +164,7 @@ test('every login path derives exactly one PBKDF2 hash (unknown, unconfirmed, wr
   }
 });
 
-test('login is limited to 20 attempts per email per hour, across IPs', async () => {
+test('failed logins are limited to 20 per email per hour, across IPs, without locking out the owner', async () => {
   const e = email();
   await seedUser(db, e, 'email-limit-pw', T0);
   for (let i = 0; i < 20; i++)
@@ -173,8 +173,13 @@ test('login is limited to 20 attempts per email per hour, across IPs', async () 
       401,
     );
   assert.equal(
-    (await client().post('/api/auth/login', { email: e, password: 'email-limit-pw' })).status,
+    (await client().post('/api/auth/login', { email: e, password: 'wrong-guess' })).status,
     429,
+  );
+  // The owner's correct password still works: only failed attempts are limited.
+  assert.equal(
+    (await client().post('/api/auth/login', { email: e, password: 'email-limit-pw' })).status,
+    200,
   );
   assert.equal(
     (
