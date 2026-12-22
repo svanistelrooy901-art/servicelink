@@ -44,12 +44,12 @@ The code currently treats "staging" as the only valid environment — `configure
 - **Search-engine indexing** (14 Dec 2026): keep `X-Robots-Tag: noindex` on production while it's a small invite-only pilot — remove it only when Mamu is ready for the public/search engines to find it.
 - **Data on first launch** (18 Dec 2026): fresh/empty, see part 5 above.
 - **Deploy approval gate** (18 Dec 2026): no "Required reviewers" step, see part 4 above.
+- **PBKDF2 rounds for the pilot launch** (22 Dec 2026): the tester/pilot launch runs as-is on the Cloudflare free plan, with PBKDF2 staying at 20,000 rounds. The Workers Paid upgrade and a higher round count happen before the wider/public launch, not before the pilot.
 
 ## Still outstanding regardless of this plan
 
-Two items from the earlier pre-launch checklist are unrelated to staging-vs-production and still need Mamu before any real customer's data is at risk, on either infrastructure:
-- PBKDF2 password-hashing rounds (currently 20,000, below OWASP's current recommendation) — needs either a Workers Paid upgrade or a different hashing approach.
-- A privacy policy / terms-of-service page — doesn't exist yet anywhere in the app; needs Mamu-approved legal text.
+One item from the earlier pre-launch checklist is unrelated to staging-vs-production and still needs Mamu before the wider/public launch (not before the pilot — see the PBKDF2 decision above):
+- A privacy policy / terms-of-service page — in progress as a separate PR (`/privasi` and `/terma`), with placeholders for the real contact/date details still to be filled in by Mamu.
 
 ## Sequencing, once Mamu approves this plan
 
