@@ -1,6 +1,6 @@
 # Production setup — plan, not done yet
 
-**This document is a plan for Mamu to approve. Nothing in it has been created.** No Cloudflare resource, GitHub environment, secret, or deploy workflow described here exists yet. Per `CLAUDE.md`: no deployment, hosting, or production action happens without Mamu's explicit go-ahead, and only Mamu merges to `main`.
+**Status: the production code and config now exist in the repo** (`app/wrangler.production-d1.jsonc`, `app/scripts/build-production-d1.mjs`, `.github/workflows/sl-production-deploy.yml`, and the `configured()` change in `app/worker/index.ts`). **No Cloudflare resource, GitHub environment, secret, or deploy exists yet**, and nothing has been deployed. The steps that create them are in the go-live checklist at the end. Per `CLAUDE.md`: no deployment, hosting, or production action happens without Mamu's explicit go-ahead, and only Mamu merges to `main`.
 
 ## Decision on record (14 Dec 2026, relayed)
 
@@ -51,8 +51,51 @@ The code currently treats "staging" as the only valid environment — `configure
 One item from the earlier pre-launch checklist is unrelated to staging-vs-production and still needs Mamu before the wider/public launch (not before the pilot — see the PBKDF2 decision above):
 - A privacy policy / terms-of-service page — in progress as a separate PR (`/privasi` and `/terma`), with placeholders for the real contact/date details still to be filled in by Mamu.
 
+Found while writing the production code, needs Mamu **before real users see production** (not yet decided):
+- The frontend shows the staging banner on every non-local build (`isStaging = !usingLocal` in `app/src/lib/config.ts`), so the production build currently shows "Service Link staging" and "Use fictional details only. Do not send real money or messages during testing." at the top of every page. The production code in this repo does not change that, because it is user-facing text: Mamu needs to decide whether production shows no banner, or a different one (with the exact wording).
+
 ## Sequencing, once Mamu approves this plan
 
 1. Keep building and shipping features to staging as normal (unchanged).
 2. When Mamu says to proceed: create the Cloudflare resources in part 2, set the secrets in part 3 (values from Mamu, entered directly in Cloudflare/GitHub — never in git or chat), add the GitHub environment and workflow in part 4, make the small code change in part 1 (reviewed and tested like any other change), then run the new workflow once, the same way staging deploys run today: only when Mamu says so, with no separate in-GitHub approval click (per the decision in part 4).
 3. From then on, a feature that's done on staging gets promoted to production as its own explicit, separate deploy — same code, different target — only when Mamu says so for that deploy, same as staging deploys work today.
+
+## Go-live checklist (Mamu)
+
+Do these in order. Nothing here happens automatically; each step is done by hand.
+
+1. **Create Cloudflare resources** (about 10 min).
+   - Dashboard → D1 → create `servicelink-production` (leave it empty).
+   - R2 → create `servicelink-production-media-apac`: Asia-Pacific location hint, private, no public access.
+   - Copy the D1 database id.
+2. **Fill in the D1 id** (about 10 min). Give the dev the id (it's not secret). It opens a one-line PR replacing the all-zero id in `app/wrangler.production-d1.jsonc`, and you merge it. The deploy refuses to build until this is done.
+3. **Cloudflare API token** (about 5-10 min). Create a new token with the same permissions as the staging one, or decide to reuse it.
+4. **GitHub environment** (about 10 min).
+   - Settings → Environments → New → `servicelink-production`.
+   - Deployment branches: Selected → `main`.
+   - **Do not add Required reviewers.**
+   - Add environment secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (same account) and `BREVO_API_KEY` (same Brevo account is fine).
+   - The sender email and name are inherited from the existing repository variables; nothing to do there.
+5. **First deploy** (about 10 min, mostly waiting).
+   - Actions → "SL production deploy (D1)" → Run workflow from `main`, **with "skip_custom_domain_check" ticked**.
+   - This applies migrations 0001-0004, deploys, and generates fresh `SL_TOKEN_SECRET` and `SL_RATE_SECRET` (never copied from staging). It also sets `BREVO_API_KEY` and smoke-tests the workers.dev URL.
+6. **Custom domain** (about 5 min, plus up to about 15 min for the certificate).
+   - Workers & Pages → `servicelink-production` → Settings → Domains & Routes → Custom Domains → add `servicelink.digitalsambal.space`. Cloudflare creates the DNS record if the zone is on Cloudflare in this account (confirm this first — if it isn't, this step needs a different approach).
+   - Then re-run the workflow **with the box unticked**. It must pass the custom-domain smoke test (about 8 min).
+7. **Membership details** (about 10 min; can wait until before the first trial ends).
+   - Worker → Settings → Variables and Secrets → add, **as type Secret**: `SL_MEMBERSHIP_BANK_NAME`, `SL_MEMBERSHIP_ACCOUNT_NAME`, `SL_MEMBERSHIP_ACCOUNT_NUMBER` and `SL_MEMBERSHIP_WHATSAPP`, with your real values.
+   - Upload the real payment QR to the production R2 bucket with object key exactly `sl-membership/payment-qr`.
+8. **Your admin account** (about 5 min).
+   - Sign up for real at https://servicelink.digitalsambal.space and verify the email.
+   - Then D1 → `servicelink-production` → Console: `UPDATE sl_users SET is_admin = 1 WHERE email = '<your email, lowercase>';`
+9. **Invite pilot testers.** Production stays noindex until you decide otherwise.
+
+### Defaults (not owner decisions)
+
+These are dev-team choices made while writing the production code, not things Mamu decided. Change any of them if Mamu prefers otherwise.
+- The D1 database and R2 bucket names are fixed in the config: `servicelink-production` and `servicelink-production-media-apac`.
+- `workers_dev: true` is kept on, so the Worker also answers on its workers.dev URL. Its API refuses requests there (403, because the app origin is the custom domain); the URL is used only for the first-run smoke test.
+- The first-run checkbox (`skip_custom_domain_check`) lets the very first deploy pass before the custom domain is attached; every later run checks the custom domain.
+- Unlike staging, the production workflow does not look up the workers.dev subdomain through the Cloudflare API. It reads the URL from wrangler's own deploy output, and only for the smoke test.
+- Production has its own config validator (`app/scripts/production-config.mjs`) instead of reusing the staging one. It refuses the all-zero placeholder id, staging's database id and bucket, any other origin, and any mention of staging in the config.
+- The "not configured" error message from the Worker is unchanged (it still says "Service Link staging is not configured."), because changing user-facing text needs Mamu's approval of the exact wording.
