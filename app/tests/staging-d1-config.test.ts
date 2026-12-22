@@ -2,7 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // @ts-ignore Node-side build module is deliberately separate from browser/Worker code.
 import { parseJsonc, readJsonc, validateStaging } from '../scripts/staging-config.mjs';
@@ -234,4 +243,87 @@ test('build:staging-d1 output has no Supabase or credential text and a self-only
   assert.match(csp, /connect-src 'self';/);
   assert.doesNotMatch(csp, /supabase/);
   assert.equal(readFileSync(new URL('robots.txt', out), 'utf8'), 'User-agent: *\nDisallow: /\n');
+});
+
+// D1 production build. These live here, not in production-config.test.ts, because both builds run
+// tsc -b and share public/ (the probe test above writes into it); tests in one file run in order.
+const prodOut = new URL('dist-production/', app);
+const runProdBuild = (args: string[], extraEnv: Record<string, string> = {}) =>
+  spawnSync(process.execPath, ['scripts/build-production-d1.mjs', ...args], {
+    cwd: fileURLToPath(app),
+    encoding: 'utf8',
+    env: { ...process.env, ...extraEnv },
+  });
+/** The committed production config with a fake, real-shaped D1 id, written to a temp file. */
+function withFilledProdConfig(fn: (path: string) => void) {
+  const dir = mkdtempSync(join(tmpdir(), 'sl-prod-config-'));
+  const path = join(dir, 'wrangler.production-d1.jsonc');
+  writeFileSync(
+    path,
+    readFileSync(new URL('wrangler.production-d1.jsonc', app), 'utf8').replace(
+      '00000000-0000-0000-0000-000000000000',
+      '11111111-2222-4333-8444-555555555555',
+    ),
+  );
+  try {
+    fn(path);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('build:production-d1 refuses the committed placeholder database id and builds nothing', () => {
+  rmSync(prodOut, { recursive: true, force: true });
+  const build = runProdBuild([]);
+  assert.equal(build.status, 1, build.stdout);
+  assert.equal(
+    build.stderr.trim(),
+    'd1_databases: database_id is still the all-zero placeholder. Create the servicelink-production D1 database in Cloudflare and put its id in app/wrangler.production-d1.jsonc.',
+  );
+  assert.ok(!existsSync(prodOut), 'no dist-production may be created');
+});
+
+test('build:production-d1 rejects output that contains a secret env value and removes it', () => {
+  withFilledProdConfig((path) => {
+    const build = runProdBuild([path], { SL_TESTONLY_FAKE_API_KEY: 'Service Link · Digital Sambal' });
+    assert.equal(build.status, 1, build.stdout);
+    assert.match(build.stderr, /Build rejected: .* contains a credential/);
+    assert.doesNotMatch(build.stderr + build.stdout, /Service Link · Digital Sambal/);
+    assert.ok(!existsSync(prodOut), 'rejected output must be deleted');
+  });
+});
+
+test('build:production-d1 with a filled-in id: noindex, self-only CSP, no credentials', () => {
+  withFilledProdConfig((path) => {
+    const build = runProdBuild([path]);
+    assert.equal(build.status, 0, build.stderr);
+    assert.match(build.stdout, /D1 production build ready in dist-production/);
+    const files = readdirSync(prodOut, { recursive: true, withFileTypes: true }).filter((e) =>
+      e.isFile(),
+    );
+    assert.ok(files.length > 2);
+    for (const entry of files) {
+      const text = readFileSync(`${entry.parentPath}/${entry.name}`, 'utf8');
+      assert.doesNotMatch(text, /supabase\.co|sb_secret_|eyJ/, entry.name);
+      // No staging infrastructure name or id. (The word "staging" itself still appears: the
+      // shared frontend's staging banner text is in the bundle; see docs/PRODUCTION_SETUP.md.)
+      assert.doesNotMatch(
+        text,
+        /servicelink-staging|d35cdae3-d1f6-47ee-bde6-15dfde6300c5|staging-media-apac/,
+        entry.name,
+      );
+    }
+    const headers = readFileSync(new URL('_headers', prodOut), 'utf8');
+    assert.match(headers, /X-Robots-Tag: noindex, nofollow/);
+    const csp = headers.match(/Content-Security-Policy: (.*)/)?.[1] ?? '';
+    assert.match(csp, /default-src 'self';/);
+    assert.match(csp, /connect-src 'self';/);
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.doesNotMatch(csp, /supabase/);
+    assert.equal(
+      readFileSync(new URL('robots.txt', prodOut), 'utf8'),
+      'User-agent: *\nDisallow: /\n',
+    );
+  });
+  rmSync(prodOut, { recursive: true, force: true });
 });
