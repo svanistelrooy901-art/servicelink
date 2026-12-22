@@ -254,33 +254,52 @@ const runProdBuild = (args: string[], extraEnv: Record<string, string> = {}) =>
     encoding: 'utf8',
     env: { ...process.env, ...extraEnv },
   });
-/** The committed production config with a fake, real-shaped D1 id, written to a temp file. */
-function withFilledProdConfig(fn: (path: string) => void) {
+const placeholderError =
+  'd1_databases: database_id is still the all-zero placeholder. Create the servicelink-production D1 database in Cloudflare and put its id in app/wrangler.production-d1.jsonc.';
+const committedProdRaw = () => readFileSync(new URL('wrangler.production-d1.jsonc', app), 'utf8');
+const committedProdId = () =>
+  readJsonc(new URL('wrangler.production-d1.jsonc', app)).d1_databases[0].database_id as string;
+/** The committed production config with its D1 id swapped for `id`, written to a temp file. */
+function withProdConfigId(id: string, fn: (path: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'sl-prod-config-'));
   const path = join(dir, 'wrangler.production-d1.jsonc');
-  writeFileSync(
-    path,
-    readFileSync(new URL('wrangler.production-d1.jsonc', app), 'utf8').replace(
-      '00000000-0000-0000-0000-000000000000',
-      '11111111-2222-4333-8444-555555555555',
-    ),
-  );
+  const current = committedProdId();
+  assert.ok(committedProdRaw().includes(`"${current}"`));
+  writeFileSync(path, committedProdRaw().replace(`"${current}"`, `"${id}"`));
   try {
     fn(path);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+/** The committed production config with a fake, real-shaped D1 id. */
+const withFilledProdConfig = (fn: (path: string) => void) =>
+  withProdConfigId('11111111-2222-4333-8444-555555555555', fn);
 
-test('build:production-d1 refuses the committed placeholder database id and builds nothing', () => {
+test('build:production-d1 refuses the all-zero placeholder database id and builds nothing', () => {
+  withProdConfigId('00000000-0000-0000-0000-000000000000', (path) => {
+    rmSync(prodOut, { recursive: true, force: true });
+    const build = runProdBuild([path]);
+    assert.equal(build.status, 1, build.stdout);
+    assert.equal(build.stderr.trim(), placeholderError);
+    assert.ok(!existsSync(prodOut), 'no dist-production may be created');
+  });
+});
+
+test('build:production-d1 on the committed config: refused until the real id lands, then builds', () => {
   rmSync(prodOut, { recursive: true, force: true });
+  const id = committedProdId();
   const build = runProdBuild([]);
-  assert.equal(build.status, 1, build.stdout);
-  assert.equal(
-    build.stderr.trim(),
-    'd1_databases: database_id is still the all-zero placeholder. Create the servicelink-production D1 database in Cloudflare and put its id in app/wrangler.production-d1.jsonc.',
-  );
-  assert.ok(!existsSync(prodOut), 'no dist-production may be created');
+  if (id === '00000000-0000-0000-0000-000000000000') {
+    assert.equal(build.status, 1, build.stdout);
+    assert.equal(build.stderr.trim(), placeholderError);
+    assert.ok(!existsSync(prodOut), 'no dist-production may be created');
+  } else {
+    assert.notEqual(id, 'd35cdae3-d1f6-47ee-bde6-15dfde6300c5');
+    assert.equal(build.status, 0, build.stderr);
+    assert.ok(existsSync(new URL('_headers', prodOut)));
+    rmSync(prodOut, { recursive: true, force: true });
+  }
 });
 
 test('build:production-d1 rejects output that contains a secret env value and removes it', () => {

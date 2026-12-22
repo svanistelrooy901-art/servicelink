@@ -88,7 +88,7 @@ Do these in order. Nothing here happens automatically; each step is done by hand
 8. **Your admin account** (about 5 min).
    - Sign up for real at https://servicelink.digitalsambal.space and verify the email.
    - Then D1 → `servicelink-production` → Console: `UPDATE sl_users SET is_admin = 1 WHERE email = '<your email, lowercase>';`
-9. **Invite pilot testers.** Production stays noindex until you decide otherwise.
+9. **Invite pilot testers** (only after deciding the staging-banner question under "Still outstanding" above). Production stays noindex until you decide otherwise.
 
 ### Defaults (not owner decisions)
 

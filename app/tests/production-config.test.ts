@@ -76,14 +76,17 @@ test('committed production config: servicelink-production, own D1/R2, fixed orig
     not_found_handling: 'single-page-application',
     run_worker_first: ['/api/*', '/booking/*'],
   });
-  assert.deepEqual(config.d1_databases, [
-    {
-      binding: 'DB',
-      database_name: 'servicelink-production',
-      database_id: PLACEHOLDER_D1_ID,
-      migrations_dir: '../d1/migrations',
-    },
-  ]);
+  // The id starts as the all-zero placeholder and is later replaced by the real one (go-live
+  // step 2); both states must keep the suite green. See the committed-id test further down.
+  assert.equal(config.d1_databases.length, 1);
+  const { database_id, ...db } = config.d1_databases[0];
+  assert.deepEqual(db, {
+    binding: 'DB',
+    database_name: 'servicelink-production',
+    migrations_dir: '../d1/migrations',
+  });
+  assert.match(database_id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.notEqual(database_id, STAGING_D1_ID);
   assert.deepEqual(config.r2_buckets, [
     { binding: 'MEDIA', bucket_name: 'servicelink-production-media-apac' },
   ]);
@@ -119,10 +122,26 @@ const filled = {
 };
 const withVars = (vars: Record<string, unknown>) => ({ ...filled, vars: { ...filled.vars, ...vars } });
 
+const placeholderError =
+  'd1_databases: database_id is still the all-zero placeholder. Create the servicelink-production D1 database in Cloudflare and put its id in app/wrangler.production-d1.jsonc.';
+
 test('validateD1Production: placeholder id gives exactly the placeholder error', () => {
-  assert.deepEqual(validateD1Production(browser, config), [
-    'd1_databases: database_id is still the all-zero placeholder. Create the servicelink-production D1 database in Cloudflare and put its id in app/wrangler.production-d1.jsonc.',
-  ]);
+  const placeholder = {
+    ...filled,
+    d1_databases: [{ ...filled.d1_databases[0], database_id: PLACEHOLDER_D1_ID }],
+  };
+  assert.deepEqual(validateD1Production(browser, placeholder), [placeholderError]);
+});
+
+test('validateD1Production on the committed config: placeholder error until the real id lands', () => {
+  const id = config.d1_databases[0].database_id;
+  if (id === PLACEHOLDER_D1_ID)
+    assert.deepEqual(validateD1Production(browser, config), [placeholderError]);
+  else {
+    assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.notEqual(id, STAGING_D1_ID);
+    assert.deepEqual(validateD1Production(browser, config), []);
+  }
 });
 
 test('validateD1Production: a filled-in real-shaped id is accepted', () => {
