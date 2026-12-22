@@ -13,6 +13,8 @@ import { PreviewPage } from './pages/PreviewPage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
 import { MarketplacePage } from './pages/MarketplacePage';
 import { ForProvidersPage } from './pages/ForProvidersPage';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { TermsPage } from './pages/TermsPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
@@ -48,6 +50,8 @@ export function App() {
           <Route path="/" element={<Navigate to="/marketplace" replace />} />
           <Route path="/marketplace" element={<MarketplacePage />} />
           <Route path="/for-providers" element={<ForProvidersPage />} />
+          <Route path="/privasi" element={<PrivacyPage />} />
+          <Route path="/terma" element={<TermsPage />} />
           <Route path="/p/:slug/book" element={<BookingRequestPage />} />
           <Route path="/booking/:id" element={<CustomerBookingPage />} />
           <Route path="/p/:slug" element={<PublicProfilePage />} />

@@ -77,6 +77,10 @@ export function SignupPage() {
           </form>
         )}
         {error && <p role="alert">{t(error)}</p>}
+        <p className="tiny">
+          Dengan mendaftar, anda bersetuju dengan <Link to="/terma">Terma Penggunaan</Link> dan{' '}
+          <Link to="/privasi">Dasar Privasi</Link>
+        </p>
         <Link to="/login">{t('Already have an account? Sign in')}</Link>
         <p className="tiny">{t('Your 45-day trial starts once you confirm your email.')}</p>
       </section>
