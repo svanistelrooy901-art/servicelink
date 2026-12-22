@@ -1,0 +1,226 @@
+# Manual deploy of the D1 production Worker (servicelink-production). Runs only when started by
+# hand from main; from any other branch the job is skipped. There is no Required-reviewers gate on
+# the servicelink-production environment (Mamu, 18 Dec 2026): starting the run is the approval.
+# The account id and secrets come from the servicelink-production environment and are never
+# printed. The public origin is fixed in app/wrangler.production-d1.jsonc. See docs/PRODUCTION_SETUP.md.
+name: SL production deploy (D1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_custom_domain_check:
+        description: "Tick ONLY on the very first run, before servicelink.digitalsambal.space is attached in Cloudflare."
+        type: boolean
+        default: false
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sl-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: servicelink-production
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build D1 production
+        run: npm run build:production-d1
+
+      - name: Dry-run deploy
+        run: npm run production-d1:check
+
+      - name: Check environment inputs
+        env:
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
+          BREVO_SENDER_NAME: ${{ vars.BREVO_SENDER_NAME }}
+        run: |
+          # The sender email/name are repo variables, not secrets: they are a public From address and
+          # already appear in this step's env header in the (public) log. Masking only keeps later
+          # wrangler output tidy; it hides nothing that matters.
+          if [ -n "$BREVO_SENDER_EMAIL" ]; then echo "::add-mask::$BREVO_SENDER_EMAIL"; fi
+          missing=0
+          for name in BREVO_API_KEY BREVO_SENDER_EMAIL BREVO_SENDER_NAME; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set in the servicelink-production environment."; missing=1; fi
+          done
+          exit "$missing"
+
+      - name: Apply D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # Trim whitespace a pasted secret may carry (newline, CR, spaces) and check the shape.
+          # The value is never printed.
+          CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID//[[:space:]]/}
+          export CLOUDFLARE_ACCOUNT_ID
+          if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character lowercase hex Cloudflare account id."
+            exit 1
+          fi
+          npx wrangler d1 migrations apply servicelink-production --remote --config wrangler.production-d1.jsonc
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
+          BREVO_SENDER_NAME: ${{ vars.BREVO_SENDER_NAME }}
+        run: |
+          # Trim whitespace a pasted secret may carry (newline, CR, spaces) and check the shape.
+          # The value is never printed.
+          CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID//[[:space:]]/}
+          export CLOUDFLARE_ACCOUNT_ID
+          if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character lowercase hex Cloudflare account id."
+            exit 1
+          fi
+          # SL_APP_ORIGIN is fixed in the config. The workers.dev URL is read from wrangler's own
+          # output (for the smoke test only) and never printed: the log is shown only on failure,
+          # with every workers.dev host hidden.
+          log=$(mktemp)
+          if ! npx wrangler deploy --config wrangler.production-d1.jsonc \
+            --var "BREVO_SENDER_EMAIL:$BREVO_SENDER_EMAIL" \
+            --var "BREVO_SENDER_NAME:$BREVO_SENDER_NAME" >"$log" 2>&1; then
+            sed -E 's#https://[^ ]*\.workers\.dev#https://<hidden>.workers.dev#g' "$log"
+            rm -f "$log"
+            exit 1
+          fi
+          origin=$(grep -oE 'https://servicelink-production\.[a-z0-9-]+\.workers\.dev' "$log" | head -n 1 || true)
+          rm -f "$log"
+          subdomain=${origin#https://servicelink-production.}
+          subdomain=${subdomain%.workers.dev}
+          if [ -n "$subdomain" ]; then echo "::add-mask::$subdomain"; fi
+          if [ -n "$origin" ]; then echo "::add-mask::$origin"; fi
+          pattern='^https://servicelink-production\.[a-z0-9-]+\.workers\.dev$'
+          if ! [[ "$origin" =~ $pattern ]]; then
+            echo "::error::Deployed, but could not read the servicelink-production workers.dev URL from wrangler's output."
+            exit 1
+          fi
+          echo "SL_WORKERS_DEV_ORIGIN=$origin" >> "$GITHUB_ENV"
+
+      - name: Set Worker secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+        run: |
+          # Trim whitespace a pasted secret may carry (newline, CR, spaces) and check the shape.
+          # The value is never printed.
+          CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID//[[:space:]]/}
+          export CLOUDFLARE_ACCOUNT_ID
+          if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character lowercase hex Cloudflare account id."
+            exit 1
+          fi
+          # Names only: wrangler secret list prints a JSON array of {name, type}, never values.
+          # Stop explicitly if the list fails, so a failed lookup can never rotate existing secrets.
+          listing=$(npx wrangler secret list --config wrangler.production-d1.jsonc) || exit 1
+          names=$(printf '%s' "$listing" | node -e '
+            let s = "";
+            process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const list = JSON.parse(s.slice(s.search(/^\[/m)));
+              console.log(list.map((x) => x.name).join("\n"));
+            });')
+          # Token and rate secrets are generated once, fresh for production (never copied from
+          # another environment); rotating them would sign everyone out.
+          for name in SL_TOKEN_SECRET SL_RATE_SECRET; do
+            if ! grep -qx "$name" <<< "$names"; then
+              value=$(openssl rand -hex 32)
+              echo "::add-mask::$value"
+              printf '%s' "$value" | npx wrangler secret put "$name" --config wrangler.production-d1.jsonc
+              unset value
+            fi
+          done
+          printf '%s' "$BREVO_API_KEY" | npx wrangler secret put BREVO_API_KEY --config wrangler.production-d1.jsonc
+
+      - name: Smoke test (workers.dev)
+        run: |
+          # The API is locked to the custom domain, so on workers.dev it must answer 403.
+          origin="$SL_WORKERS_DEV_ORIGIN"
+          health="$RUNNER_TEMP/health.json"
+          code=000
+          for _ in $(seq 1 12); do
+            code=$(curl -s -o "$health" -w '%{http_code}' --max-time 15 "$origin/api/health" || true)
+            if [ "$code" = 200 ]; then break; fi
+            sleep 5
+          done
+          if [ "$code" != 200 ]; then echo "::error::/api/health returned $code, expected 200."; exit 1; fi
+          if ! jq -e '.environment == "production" and .bookings == true and .media == true' "$health" > /dev/null; then
+            echo "::error::/api/health did not report production with bookings and media on."
+            exit 1
+          fi
+          code=000
+          for _ in $(seq 1 6); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$origin/api/profile/workspace" || true)
+            if [ "$code" = 403 ]; then break; fi
+            sleep 5
+          done
+          if [ "$code" != 403 ]; then echo "::error::/api/profile/workspace on workers.dev returned $code, expected 403 (origin locked to the custom domain)."; exit 1; fi
+          headers=$(curl -s -D - -o /dev/null --max-time 15 "$origin/")
+          if ! head -n 1 <<< "$headers" | grep -q ' 200'; then echo "::error::/ did not return 200."; exit 1; fi
+          if ! grep -qi '^x-robots-tag:.*noindex' <<< "$headers"; then echo "::error::/ is missing X-Robots-Tag noindex."; exit 1; fi
+          echo "Smoke test (workers.dev) passed: health 200, profile 403 off the custom domain, / 200 with noindex."
+
+      - name: Smoke test (custom domain)
+        env:
+          SKIP_CUSTOM_DOMAIN: ${{ inputs.skip_custom_domain_check }}
+        run: |
+          origin=https://servicelink.digitalsambal.space
+          if [ "$SKIP_CUSTOM_DOMAIN" = true ]; then
+            echo "::notice::Custom-domain check skipped (first run). Attach servicelink.digitalsambal.space in Cloudflare, then run this workflow again with the box unticked."
+            exit 0
+          fi
+          health="$RUNNER_TEMP/health.json"
+          code=000
+          for _ in $(seq 1 12); do
+            code=$(curl -s -o "$health" -w '%{http_code}' --max-time 15 "$origin/api/health" || true)
+            if [ "$code" = 200 ]; then break; fi
+            sleep 5
+          done
+          if [ "$code" != 200 ]; then echo "::error::/api/health returned $code, expected 200."; exit 1; fi
+          if ! jq -e '.environment == "production" and .bookings == true and .media == true' "$health" > /dev/null; then
+            echo "::error::/api/health did not report production with bookings and media on."
+            exit 1
+          fi
+          code=000
+          for _ in $(seq 1 6); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$origin/api/profile/workspace" || true)
+            if [ "$code" = 401 ]; then break; fi
+            sleep 5
+          done
+          if [ "$code" != 401 ]; then echo "::error::/api/profile/workspace without sign-in returned $code, expected 401."; exit 1; fi
+          headers=$(curl -s -D - -o /dev/null --max-time 15 "$origin/")
+          if ! head -n 1 <<< "$headers" | grep -q ' 200'; then echo "::error::/ did not return 200."; exit 1; fi
+          if ! grep -qi '^x-robots-tag:.*noindex' <<< "$headers"; then echo "::error::/ is missing X-Robots-Tag noindex."; exit 1; fi
+          echo "Smoke test (custom domain) passed: health 200, profile 401 without sign-in, / 200 with noindex."
