@@ -346,3 +346,37 @@ test('build:production-d1 with a filled-in id: noindex, self-only CSP, no creden
   });
   rmSync(prodOut, { recursive: true, force: true });
 });
+
+// Tester gap test: mirrors 'build:staging-d1 ignores Supabase values from .env.staging.local'.
+// Without the explicit empty VITE_SUPABASE_* values in build-production-d1.mjs, Vite's
+// --mode production would inline these and the build would be rejected or leak them.
+test('build:production-d1 ignores Supabase and backend values from .env.production(.local)', (t) => {
+  const envFiles = ['.env.production', '.env.production.local'].map((f) => new URL(f, app));
+  if (envFiles.some((f) => existsSync(f)))
+    return t.skip('a real .env.production(.local) exists; not overwriting it');
+  for (const f of envFiles)
+    writeFileSync(
+      f,
+      'VITE_SUPABASE_URL=https://slfixtureabcdefghijk.supabase.co\n' +
+        'VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture\nVITE_SL_PROJECT_REF=slfixtureabcdefghijk\n' +
+        'VITE_DATA_BACKEND=supabase\nVITE_SL_BOOKINGS_ENABLED=false\nVITE_SL_MEDIA_ENABLED=false\n',
+    );
+  try {
+    withFilledProdConfig((path) => {
+      const build = runProdBuild([path]);
+      assert.equal(build.status, 0, build.stderr);
+      const files = readdirSync(prodOut, { recursive: true, withFileTypes: true }).filter((e) =>
+        e.isFile(),
+      );
+      for (const entry of files)
+        assert.doesNotMatch(
+          readFileSync(`${entry.parentPath}/${entry.name}`, 'utf8'),
+          /slfixtureabcdefghijk|sb_publishable_fixture/,
+          entry.name,
+        );
+    });
+  } finally {
+    for (const f of envFiles) rmSync(f, { force: true });
+    rmSync(prodOut, { recursive: true, force: true });
+  }
+});
