@@ -45,7 +45,7 @@ The code currently treats "staging" as the only valid environment — `configure
 - **Data on first launch** (18 Dec 2026): fresh/empty, see part 5 above.
 - **Deploy approval gate** (18 Dec 2026): no "Required reviewers" step, see part 4 above.
 - **PBKDF2 rounds for the pilot launch** (22 Dec 2026): the tester/pilot launch runs as-is on the Cloudflare free plan, with PBKDF2 staying at 20,000 rounds. The Workers Paid upgrade and a higher round count happen before the wider/public launch, not before the pilot.
-- **Staging banner** (23 Dec 2026): "show no banner" on production. Staging keeps its banner unchanged. The build scripts set `VITE_SL_ENVIRONMENT`, and only an explicit `production` value turns the banner off.
+- **Staging banner** (23 Dec 2026): "show no banner" on production. Staging keeps its banner unchanged.
 
 ## Still outstanding regardless of this plan
 
@@ -97,3 +97,4 @@ These are dev-team choices made while writing the production code, not things Ma
 - Unlike staging, the production workflow does not look up the workers.dev subdomain through the Cloudflare API. It reads the URL from wrangler's own deploy output, and only for the smoke test.
 - Production has its own config validator (`app/scripts/production-config.mjs`) instead of reusing the staging one. It refuses the all-zero placeholder id, staging's database id and bucket, any other origin, and any mention of staging in the config.
 - The "not configured" error message from the Worker is unchanged (it still says "Service Link staging is not configured."), because changing user-facing text needs Mamu's approval of the exact wording.
+- The build scripts set `VITE_SL_ENVIRONMENT`, and only an explicit `production` value turns the staging banner off. Any other value, or none, keeps it showing.
