@@ -30,7 +30,7 @@
   "vars": {
     "SL_ENVIRONMENT": "production",
     "SL_BACKEND": "d1",
-    "SL_APP_ORIGIN": "https://servicelink.digitalsambal.space",
+    "SL_APP_ORIGIN": "https://serviceapp.digitalsambal.space",
     "SL_BOOKINGS_ENABLED": "true",
     "SL_MEDIA_ENABLED": "true",
   },

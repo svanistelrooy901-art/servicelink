@@ -94,7 +94,7 @@ test('committed production config: servicelink-production, own D1/R2, fixed orig
   assert.deepEqual(config.vars, {
     SL_ENVIRONMENT: 'production',
     SL_BACKEND: 'd1',
-    SL_APP_ORIGIN: 'https://servicelink.digitalsambal.space',
+    SL_APP_ORIGIN: 'https://serviceapp.digitalsambal.space',
     SL_BOOKINGS_ENABLED: 'true',
     SL_MEDIA_ENABLED: 'true',
   });
@@ -184,10 +184,10 @@ test('validateD1Production: origin must be exactly the custom domain', () => {
   for (const bad of [
     PRODUCTION_ORIGIN + '/',
     PRODUCTION_ORIGIN + '/login',
-    'http://servicelink.digitalsambal.space',
+    'http://serviceapp.digitalsambal.space',
     'https://servicelink-production.fixture-sub.workers.dev',
     'https://SERVICELINK.digitalsambal.space',
-    'https://servicelink.digitalsambal.space.evil.example',
+    'https://serviceapp.digitalsambal.space.evil.example',
     '',
     undefined,
   ])

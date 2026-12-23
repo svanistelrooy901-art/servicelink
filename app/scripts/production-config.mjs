@@ -3,7 +3,7 @@ export { parseJsonc, readJsonc };
 
 // D1 production config checks. Separate from validateD1Staging on purpose: production has a fixed
 // custom-domain origin, its own D1 database and R2 bucket, and must never point at staging.
-export const PRODUCTION_ORIGIN = 'https://servicelink.digitalsambal.space';
+export const PRODUCTION_ORIGIN = 'https://serviceapp.digitalsambal.space';
 export const PLACEHOLDER_D1_ID = '00000000-0000-0000-0000-000000000000';
 export const STAGING_D1_ID = 'd35cdae3-d1f6-47ee-bde6-15dfde6300c5';
 export const STAGING_BUCKET = 'servicelink-staging-media-apac';

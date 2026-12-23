@@ -40,7 +40,7 @@ The code currently treats "staging" as the only valid environment — `configure
 
 ### 6. Decided by Mamu
 - **Worker name** (18 Dec 2026): `servicelink-production`.
-- **Domain** (14 Dec 2026): `servicelink.digitalsambal.space` — a custom domain, not the default `*.workers.dev` subdomain. This needs adding in the Cloudflare dashboard (Workers & Pages → the new production Worker → Settings → Domains & Routes → Custom Domains) once the Worker exists, plus the matching DNS record on the `digitalsambal.space` zone (already in use for the Brevo sending domain, so Mamu already controls it there).
+- **Domain** (14 Dec 2026, corrected 23 Dec 2026): a custom domain, not the default `*.workers.dev` subdomain, on the `digitalsambal.space` zone (already in use for Brevo, so Mamu already controls it there). Originally picked as `servicelink.digitalsambal.space`, but that exact hostname turned out to already be a DNS-only CNAME to Brevo (used for Brevo's own sending-domain verification) — a Workers Custom Domain can't share it. Mamu chose **`serviceapp.digitalsambal.space`** instead (23 Dec 2026); every reference in this repo now uses that hostname. The Brevo sender address `servicelink@digitalsambal.space` is unrelated and unchanged. This still needs adding by hand in the Cloudflare dashboard (Workers & Pages → the new production Worker → Settings → Domains & Routes → Custom Domains) once the Worker exists.
 - **Search-engine indexing** (14 Dec 2026): keep `X-Robots-Tag: noindex` on production while it's a small invite-only pilot — remove it only when Mamu is ready for the public/search engines to find it.
 - **Data on first launch** (18 Dec 2026): fresh/empty, see part 5 above.
 - **Deploy approval gate** (18 Dec 2026): no "Required reviewers" step, see part 4 above.
@@ -80,13 +80,13 @@ Do these in order. Nothing here happens automatically; each step is done by hand
    - Actions → "SL production deploy (D1)" → Run workflow from `main`, **with "skip_custom_domain_check" ticked**.
    - This applies migrations 0001-0004, deploys, and generates fresh `SL_TOKEN_SECRET` and `SL_RATE_SECRET` (never copied from staging). It also sets `BREVO_API_KEY` and smoke-tests the workers.dev URL.
 6. **Custom domain** (about 5 min, plus up to about 15 min for the certificate).
-   - Workers & Pages → `servicelink-production` → Settings → Domains & Routes → Custom Domains → add `servicelink.digitalsambal.space`. Cloudflare creates the DNS record if the zone is on Cloudflare in this account (confirm this first — if it isn't, this step needs a different approach).
+   - Workers & Pages → `servicelink-production` → Settings → Domains & Routes → Custom Domains → add `serviceapp.digitalsambal.space`. Cloudflare creates the DNS record if the zone is on Cloudflare in this account (confirm this first — if it isn't, this step needs a different approach).
    - Then re-run the workflow **with the box unticked**. It must pass the custom-domain smoke test (about 8 min).
 7. **Membership details** (about 10 min; can wait until before the first trial ends).
    - Worker → Settings → Variables and Secrets → add, **as type Secret**: `SL_MEMBERSHIP_BANK_NAME`, `SL_MEMBERSHIP_ACCOUNT_NAME`, `SL_MEMBERSHIP_ACCOUNT_NUMBER` and `SL_MEMBERSHIP_WHATSAPP`, with your real values.
    - Upload the real payment QR to the production R2 bucket with object key exactly `sl-membership/payment-qr`.
 8. **Your admin account** (about 5 min).
-   - Sign up for real at https://servicelink.digitalsambal.space and verify the email.
+   - Sign up for real at https://serviceapp.digitalsambal.space and verify the email.
    - Then D1 → `servicelink-production` → Console: `UPDATE sl_users SET is_admin = 1 WHERE email = '<your email, lowercase>';`
 9. **Invite pilot testers** (only after deciding the staging-banner question under "Still outstanding" above). Production stays noindex until you decide otherwise.
 

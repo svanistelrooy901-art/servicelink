@@ -189,7 +189,7 @@ test('custom-domain smoke test origin matches SL_APP_ORIGIN in the production co
   const run = step('Smoke test (custom domain)').run!;
   const origin = run.match(/^origin=(\S+)$/m)?.[1];
   assert.equal(origin, config.vars.SL_APP_ORIGIN);
-  assert.equal(origin, 'https://servicelink.digitalsambal.space');
+  assert.equal(origin, 'https://serviceapp.digitalsambal.space');
   assert.match(step('Smoke test (workers.dev)').run!, /^\s*origin="\$SL_WORKERS_DEV_ORIGIN"$/m);
   assert.equal(step('Smoke test (workers.dev)').env, undefined);
 });
@@ -213,7 +213,7 @@ case "$1 $2 $3" in
     v=$(cat); printf '%s\\t%s\\n' "$4" "$v" >> "$SIM_PUTS"; echo "Uploaded secret $4";;
   "wrangler deploy --config")
     case "$DEPLOY_MODE" in
-      ok) echo "Deployed servicelink-production triggers"; echo "  https://servicelink-production.fixture-sub.workers.dev"; echo "  servicelink.digitalsambal.space (custom domain)";;
+      ok) echo "Deployed servicelink-production triggers"; echo "  https://servicelink-production.fixture-sub.workers.dev"; echo "  serviceapp.digitalsambal.space (custom domain)";;
       othername) echo "  https://servicelink-other.fixture-sub.workers.dev";;
       nourl) echo "Deployed without a route";;
       fail) echo "boom https://servicelink-production.fixture-sub.workers.dev" >&2; exit 1;;
@@ -436,7 +436,7 @@ test('Smoke test (custom domain): fixed origin, 401 without sign-in', { skip: !t
   assert.match(good.out, /Smoke test \(custom domain\) passed/);
   const lines = good.calls.split('\n').filter(Boolean);
   assert.ok(lines.length >= 3);
-  for (const line of lines) assert.ok(line.includes('https://servicelink.digitalsambal.space/'), line);
+  for (const line of lines) assert.ok(line.includes('https://serviceapp.digitalsambal.space/'), line);
   const locked = run('Smoke test (custom domain)', { ...env, W_CODES: '403' });
   assert.notEqual(locked.status, 0);
   assert.equal(locked.tries, 6);
@@ -453,6 +453,6 @@ test('Smoke test (custom domain): ticked box skips with a notice and no network 
   assert.equal(r.calls, '');
   assert.equal(
     r.out.trim(),
-    '::notice::Custom-domain check skipped (first run). Attach servicelink.digitalsambal.space in Cloudflare, then run this workflow again with the box unticked.',
+    '::notice::Custom-domain check skipped (first run). Attach serviceapp.digitalsambal.space in Cloudflare, then run this workflow again with the box unticked.',
   );
 });
