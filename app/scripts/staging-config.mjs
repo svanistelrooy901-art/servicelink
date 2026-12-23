@@ -43,7 +43,8 @@ const d1Origin = /^https:\/\/servicelink-staging\.[a-z0-9-]+\.workers\.dev$/;
 const secretLikeName = (name) => /SECRET|TOKEN/.test(name) || name === 'BREVO_API_KEY';
 /**
  * D1 staging: `config` is the parsed wrangler.staging-d1.jsonc. The browser build carries only
- * the backend choice and the two feature flags; the origin (if known) is passed separately.
+ * the backend choice, the two feature flags and the environment name; the origin (if known) is
+ * passed separately.
  */
 export function validateD1Staging(browser, config, origin) {
   const errors = [];
@@ -52,6 +53,7 @@ export function validateD1Staging(browser, config, origin) {
     'VITE_DATA_BACKEND',
     'VITE_SL_BOOKINGS_ENABLED',
     'VITE_SL_MEDIA_ENABLED',
+    'VITE_SL_ENVIRONMENT',
   ]);
   for (const [key, raw] of Object.entries(browser)) {
     if (!key.startsWith('VITE_')) continue;
@@ -63,6 +65,8 @@ export function validateD1Staging(browser, config, origin) {
       errors.push(`${key}: server credentials must never enter the browser build.`);
   }
   if (browser.VITE_DATA_BACKEND !== 'd1') errors.push('VITE_DATA_BACKEND: must be d1.');
+  if (browser.VITE_SL_ENVIRONMENT !== undefined && browser.VITE_SL_ENVIRONMENT !== 'staging')
+    errors.push('VITE_SL_ENVIRONMENT: must be staging.');
   for (const suffix of ['BOOKINGS', 'MEDIA']) {
     const front = `VITE_SL_${suffix}_ENABLED`,
       back = `SL_${suffix}_ENABLED`;

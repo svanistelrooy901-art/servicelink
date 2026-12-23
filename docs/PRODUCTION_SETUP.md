@@ -45,14 +45,12 @@ The code currently treats "staging" as the only valid environment — `configure
 - **Data on first launch** (18 Dec 2026): fresh/empty, see part 5 above.
 - **Deploy approval gate** (18 Dec 2026): no "Required reviewers" step, see part 4 above.
 - **PBKDF2 rounds for the pilot launch** (22 Dec 2026): the tester/pilot launch runs as-is on the Cloudflare free plan, with PBKDF2 staying at 20,000 rounds. The Workers Paid upgrade and a higher round count happen before the wider/public launch, not before the pilot.
+- **Staging banner** (23 Dec 2026): "show no banner" on production. Staging keeps its banner unchanged. The build scripts set `VITE_SL_ENVIRONMENT`, and only an explicit `production` value turns the banner off.
 
 ## Still outstanding regardless of this plan
 
 One item from the earlier pre-launch checklist is unrelated to staging-vs-production and still needs Mamu before the wider/public launch (not before the pilot — see the PBKDF2 decision above):
 - A privacy policy / terms-of-service page — in progress as a separate PR (`/privasi` and `/terma`), with placeholders for the real contact/date details still to be filled in by Mamu.
-
-Found while writing the production code, needs Mamu **before real users see production** (not yet decided):
-- The frontend shows the staging banner on every non-local build (`isStaging = !usingLocal` in `app/src/lib/config.ts`), so the production build currently shows "Service Link staging" and "Use fictional details only. Do not send real money or messages during testing." at the top of every page. The production code in this repo does not change that, because it is user-facing text: Mamu needs to decide whether production shows no banner, or a different one (with the exact wording).
 
 ## Sequencing, once Mamu approves this plan
 
@@ -88,7 +86,7 @@ Do these in order. Nothing here happens automatically; each step is done by hand
 8. **Your admin account** (about 5 min).
    - Sign up for real at https://serviceapp.digitalsambal.space and verify the email.
    - Then D1 → `servicelink-production` → Console: `UPDATE sl_users SET is_admin = 1 WHERE email = '<your email, lowercase>';`
-9. **Invite pilot testers** (only after deciding the staging-banner question under "Still outstanding" above). Production stays noindex until you decide otherwise.
+9. **Invite pilot testers**. Production stays noindex until you decide otherwise.
 
 ### Defaults (not owner decisions)
 

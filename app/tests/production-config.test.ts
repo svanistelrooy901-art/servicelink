@@ -114,6 +114,7 @@ const browser = {
   VITE_DATA_BACKEND: 'd1',
   VITE_SL_BOOKINGS_ENABLED: 'true',
   VITE_SL_MEDIA_ENABLED: 'true',
+  VITE_SL_ENVIRONMENT: 'production',
 };
 const realId = '11111111-2222-4333-8444-555555555555';
 const filled = {
@@ -234,6 +235,17 @@ test('validateD1Production: browser keys and flags', () => {
       ).length,
       bad,
     );
+});
+
+test('validateD1Production: VITE_SL_ENVIRONMENT must be exactly production when present', () => {
+  for (const bad of ['staging', 'Production', 'prod', 'production ', ''])
+    assert.deepEqual(
+      validateD1Production({ ...browser, VITE_SL_ENVIRONMENT: bad }, filled),
+      ['VITE_SL_ENVIRONMENT: must be production.'],
+      bad,
+    );
+  const { VITE_SL_ENVIRONMENT: _drop, ...withoutEnvironment } = browser;
+  assert.deepEqual(validateD1Production(withoutEnvironment, filled), []);
 });
 
 test('validateD1Production: media needs the production MEDIA bucket and IMAGES', () => {

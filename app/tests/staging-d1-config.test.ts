@@ -87,12 +87,24 @@ const d1Browser = {
   VITE_DATA_BACKEND: 'd1',
   VITE_SL_BOOKINGS_ENABLED: 'true',
   VITE_SL_MEDIA_ENABLED: 'true',
+  VITE_SL_ENVIRONMENT: 'staging',
 };
 const origin = 'https://servicelink-staging.example-sub.workers.dev';
 
 test('validateStaging accepts the committed D1 config and a canonical origin', () => {
   assert.deepEqual(validateStaging(d1Browser, config), []);
   assert.deepEqual(validateStaging(d1Browser, config, { origin }), []);
+});
+
+test('validateStaging D1: VITE_SL_ENVIRONMENT must be exactly staging when present', () => {
+  for (const bad of ['production', 'Staging', 'staging ', 'local', ''])
+    assert.deepEqual(
+      validateStaging({ ...d1Browser, VITE_SL_ENVIRONMENT: bad }, config),
+      ['VITE_SL_ENVIRONMENT: must be staging.'],
+      bad,
+    );
+  const { VITE_SL_ENVIRONMENT: _drop, ...withoutEnvironment } = d1Browser;
+  assert.deepEqual(validateStaging(withoutEnvironment, config), []);
 });
 
 test('validateStaging D1 rejects Supabase keys, mismatched flags and wrong backend/environment', () => {
@@ -325,7 +337,7 @@ test('build:production-d1 with a filled-in id: noindex, self-only CSP, no creden
       const text = readFileSync(`${entry.parentPath}/${entry.name}`, 'utf8');
       assert.doesNotMatch(text, /supabase\.co|sb_secret_|eyJ/, entry.name);
       // No staging infrastructure name or id. (The word "staging" itself still appears: the
-      // shared frontend's staging banner text is in the bundle; see docs/PRODUCTION_SETUP.md.)
+      // banner text is a key in the shared translations, though production never renders it.)
       assert.doesNotMatch(
         text,
         /servicelink-staging|d35cdae3-d1f6-47ee-bde6-15dfde6300c5|staging-media-apac/,
@@ -378,5 +390,55 @@ test('build:production-d1 ignores Supabase and backend values from .env.producti
   } finally {
     for (const f of envFiles) rmSync(f, { force: true });
     rmSync(prodOut, { recursive: true, force: true });
+  }
+});
+
+// Staging banner: on for staging, off for production. The text itself stays in every bundle as a
+// translation key (src/i18n/bm.json), so these look for the t('...') calls that render it. Vite
+// inlines VITE_SL_ENVIRONMENT and drops those calls when the banner is off.
+const bannerCalls = [
+  /\(\s*["'`]Service Link staging["'`]\s*\)/,
+  /\(\s*["'`]Use fictional details only\. Do not send real money or messages during testing\.["'`]\s*\)/,
+];
+const bundleJs = (dir: string) => {
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(
+    (e) => e.isFile() && e.name.endsWith('.js'),
+  );
+  assert.ok(files.length > 0, 'no JS in the build');
+  return files.map((e) => readFileSync(`${e.parentPath}/${e.name}`, 'utf8')).join('\n');
+};
+
+test('build:staging-d1 renders the staging banner', () => {
+  const build = runBuild({ VITE_SL_ENVIRONMENT: 'production' }); // a stray shell value is ignored
+  assert.equal(build.status, 0, build.stderr);
+  const js = bundleJs(fileURLToPath(new URL('dist-staging/', app)));
+  for (const call of bannerCalls) assert.match(js, call);
+});
+
+test('build:production-d1 does not render the staging banner', () => {
+  withFilledProdConfig((path) => {
+    const build = runProdBuild([path], { VITE_SL_ENVIRONMENT: 'staging' });
+    assert.equal(build.status, 0, build.stderr);
+    const js = bundleJs(fileURLToPath(prodOut));
+    for (const call of bannerCalls) assert.ok(!call.test(js), String(call));
+  });
+  rmSync(prodOut, { recursive: true, force: true });
+});
+
+test('a non-local build that does not set VITE_SL_ENVIRONMENT keeps the staging banner', () => {
+  const out = mkdtempSync(join(tmpdir(), 'sl-banner-default-'));
+  try {
+    const env: NodeJS.ProcessEnv = { ...process.env, VITE_DATA_BACKEND: 'd1' };
+    delete env.VITE_SL_ENVIRONMENT;
+    const build = spawnSync(
+      process.execPath,
+      ['node_modules/vite/bin/vite.js', 'build', '--mode', 'banner-default', '--outDir', out],
+      { cwd: fileURLToPath(app), encoding: 'utf8', env },
+    );
+    assert.equal(build.status, 0, build.stderr);
+    const js = bundleJs(out);
+    for (const call of bannerCalls) assert.match(js, call);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
   }
 });

@@ -13,7 +13,8 @@ const secretLikeName = (name) => /SECRET|TOKEN/.test(name) || name === 'BREVO_AP
 
 /**
  * `config` is the parsed wrangler.production-d1.jsonc. The browser build carries only the backend
- * choice and the two feature flags. Returns a de-duplicated list of errors (empty when valid).
+ * choice, the two feature flags and the environment name. Returns a de-duplicated list of
+ * errors (empty when valid).
  */
 export function validateD1Production(browser, config) {
   const errors = [];
@@ -22,6 +23,7 @@ export function validateD1Production(browser, config) {
     'VITE_DATA_BACKEND',
     'VITE_SL_BOOKINGS_ENABLED',
     'VITE_SL_MEDIA_ENABLED',
+    'VITE_SL_ENVIRONMENT',
   ]);
   for (const [key, raw] of Object.entries(browser ?? {})) {
     if (!key.startsWith('VITE_')) continue;
@@ -33,6 +35,8 @@ export function validateD1Production(browser, config) {
       errors.push(`${key}: server credentials must never enter the browser build.`);
   }
   if (browser?.VITE_DATA_BACKEND !== 'd1') errors.push('VITE_DATA_BACKEND: must be d1.');
+  if (browser?.VITE_SL_ENVIRONMENT !== undefined && browser.VITE_SL_ENVIRONMENT !== 'production')
+    errors.push('VITE_SL_ENVIRONMENT: must be production.');
   for (const suffix of ['BOOKINGS', 'MEDIA']) {
     const front = `VITE_SL_${suffix}_ENABLED`,
       back = `SL_${suffix}_ENABLED`;
