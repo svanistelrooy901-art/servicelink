@@ -1,0 +1,37 @@
+// D1 PRODUCTION Worker. Deployed only by .github/workflows/sl-production-deploy.yml.
+// No account id, sender or secrets here. SL_APP_ORIGIN is the public custom domain (Mamu, 14 Dec 2026).
+// !! database_id below is a PLACEHOLDER (all zeros). Replace it with the real id of the
+// !! servicelink-production D1 database before the first deploy. build:production-d1 refuses to
+// !! build while it is still all zeros. The R2 bucket servicelink-production-media-apac must exist first.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "servicelink-production",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-25",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "./dist-production",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/booking/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "servicelink-production",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../d1/migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "servicelink-production-media-apac" }],
+  "images": { "binding": "IMAGES" },
+  "vars": {
+    "SL_ENVIRONMENT": "production",
+    "SL_BACKEND": "d1",
+    "SL_APP_ORIGIN": "https://serviceapp.digitalsambal.space",
+    "SL_BOOKINGS_ENABLED": "true",
+    "SL_MEDIA_ENABLED": "true",
+  },
+}

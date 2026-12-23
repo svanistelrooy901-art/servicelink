@@ -12,6 +12,7 @@ const browser = {
   VITE_DATA_BACKEND: 'd1',
   VITE_SL_BOOKINGS_ENABLED: config.vars?.SL_BOOKINGS_ENABLED,
   VITE_SL_MEDIA_ENABLED: config.vars?.SL_MEDIA_ENABLED,
+  VITE_SL_ENVIRONMENT: 'staging',
 };
 const errors = validateStaging(browser, config);
 if (errors.length) {

@@ -17,5 +17,6 @@ supabase/.branches/
 
 # Independent cloud build and local generated configuration
 dist-staging/
+dist-production/
 wrangler.staging.generated.json
 !.env.staging.example

@@ -8,4 +8,7 @@ export const DEMO_ACCESS_KEY = 'servicelink:demo-access:v1';
 export const bookingsEnabled = usingLocal || import.meta.env.VITE_SL_BOOKINGS_ENABLED === 'true';
 export const mediaEnabled = usingLocal || import.meta.env.VITE_SL_MEDIA_ENABLED === 'true';
 
-export const isStaging = !usingLocal;
+// Drives the staging banner. Only an explicit 'production' build turns it off; a build that does
+// not set VITE_SL_ENVIRONMENT keeps showing it.
+const slEnvironment = import.meta.env.VITE_SL_ENVIRONMENT ?? 'staging';
+export const isStaging = !usingLocal && slEnvironment !== 'production';

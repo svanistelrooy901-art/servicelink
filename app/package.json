@@ -32,6 +32,8 @@
     "build:staging": "node scripts/staging.mjs --build",
     "build:staging-d1": "node scripts/build-staging-d1.mjs",
     "staging-d1:check": "wrangler deploy --config wrangler.staging-d1.jsonc --dry-run --outdir .wrangler/staging-d1-bundle",
+    "build:production-d1": "node scripts/build-production-d1.mjs",
+    "production-d1:check": "wrangler deploy --config wrangler.production-d1.jsonc --dry-run --outdir .wrangler/production-d1-bundle",
     "test:bm-walk-browser": "node --experimental-strip-types tests/bm-walk-390-browser.mjs",
     "test:sidebar-signout-browser": "node tests/dashboard-sidebar-signout-browser.mjs"
   },

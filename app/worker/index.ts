@@ -97,7 +97,7 @@ export async function readJson(request: Request, limit = 220000) {
 }
 export function configured(env: Env) {
   const shared =
-    env.SL_ENVIRONMENT === 'staging' &&
+    (env.SL_ENVIRONMENT === 'staging' || env.SL_ENVIRONMENT === 'production') &&
     !!env.SL_APP_ORIGIN &&
     !!env.SL_TOKEN_SECRET &&
     env.SL_TOKEN_SECRET.length >= 32 &&
