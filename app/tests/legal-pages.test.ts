@@ -1,7 +1,7 @@
-// Legal pages guards: /privasi and /terma are public routes, their body text is Mamu's BM
-// draft word for word (headings, paragraphs and "- " bullets as <ul><li>), the [ ]
-// placeholders stay unfilled, the body is not routed through t(), and the marketplace,
-// sales page and signup page link to both pages.
+// Legal pages guards: /privasi and /terma are public routes, their body text is Mamu's final
+// approved BM text word for word (headings, paragraphs, bullets as <ul><li>, bold as
+// <strong>), no [ ] placeholder is left, the body is not routed through t(), and the
+// marketplace, sales page and signup page link to both pages.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,116 +12,288 @@ const src = fileURLToPath(new URL('../src/', import.meta.url));
 const read = (p: string) => readFileSync(join(src, p), 'utf8');
 const app = read('App.tsx');
 
-// Mamu's approved draft text, exactly as given.
-const privacyDraft = `DASAR PRIVASI SERVICE LINK
-Tarikh berkuat kuasa: [tarikh]
+// Mamu's final approved text, exactly as given: "## " is the h1, "### " an h2, "- " a bullet,
+// **text** is bold and any other line is a paragraph.
+const privacyText = `## DASAR PRIVASI SERVICE LINK
 
-Service Link ("kami") menghubungkan pelanggan dengan penyedia servis. Dasar ini menerangkan data peribadi yang kami kumpul, cara kami menggunakannya dan hak anda di bawah Akta Perlindungan Data Peribadi 2010 (PDPA).
+**Tarikh berkuat kuasa:** 24 Disember 2026
 
-1. Data yang kami kumpul
-- Penyedia servis: nama, emel, nombor telefon (termasuk nombor WhatsApp jika anda pilih untuk tunjukkan), nama perniagaan, maklumat profil, gambar yang anda muat naik, kawasan servis dan bukti bayaran keahlian.
-- Pelanggan: nama, nombor telefon atau emel, dan butiran tempahan seperti servis, tarikh, masa dan nota.
-- Data teknikal: maklumat asas peranti dan log penggunaan untuk keselamatan dan membaiki masalah.
+Service Link (“Service Link”, “kami”) ialah platform dalam talian yang membantu penyedia servis, seperti jurusolek, jurugambar, pengasuh, penjaga pantang dan tukang cuci, menerima permintaan tempahan daripada pelanggan. Service Link dikendalikan oleh Mohd Safwan Bin Bukhari di bawah jenama Digital Sambal.
 
-2. Cara kami gunakan data
-- Untuk memaparkan profil penyedia dan menguruskan tempahan.
-- Untuk menghubungkan pelanggan dengan penyedia yang dipilih.
-- Untuk mengesahkan akaun, mengurus keahlian dan menyemak bukti bayaran.
-- Untuk keselamatan, mencegah penyalahgunaan dan menambah baik servis.
-Kami tidak menjual data peribadi anda.
+Dasar ini menerangkan data peribadi yang kami kumpul, sebab kami mengumpulnya, dengan siapa data itu dikongsi dan hak anda di bawah Akta Perlindungan Data Peribadi 2010 (“PDPA”). Dengan menggunakan Service Link, anda bersetuju data anda diproses seperti yang diterangkan di sini.
 
-3. Siapa yang boleh lihat data anda
-- Profil awam penyedia boleh dilihat oleh sesiapa yang melawat Service Link.
-- Butiran tempahan dikongsi antara pelanggan dan penyedia yang terlibat sahaja.
-- Pembekal teknologi yang menjalankan servis untuk kami (contohnya pengehosan dan pangkalan data), di bawah perjanjian untuk melindungi data.
-- Pihak berkuasa jika dikehendaki oleh undang-undang.
+### 1. Siapa yang bertanggungjawab ke atas data anda
 
-4. Penyimpanan dan keselamatan
-Data disimpan pada pelayan pembekal pengehosan kami, yang mungkin terletak di luar Malaysia. Kami mengambil langkah munasabah untuk melindunginya, termasuk penyulitan kata laluan. Kami simpan data selagi akaun aktif atau selagi perlu untuk tujuan di atas dan keperluan undang-undang.
+Mohd Safwan Bin Bukhari ialah pengguna data bagi data peribadi yang diproses melalui Service Link. Penyedia servis yang menerima tempahan anda juga menggunakan butiran tempahan anda untuk memberikan servis, dan mereka bertanggungjawab ke atas cara mereka menggunakan data itu di luar Service Link.
 
-5. Hak anda
-Anda boleh meminta untuk melihat, membetulkan atau memadam data peribadi anda, atau menarik balik persetujuan. Hubungi kami di [emel]. Kami akan membalas dalam tempoh yang munasabah.
+### 2. Data yang kami kumpul
 
-6. Perubahan dasar
-Kami mungkin mengemas kini dasar ini. Tarikh di atas menunjukkan versi terkini.
+**Penyedia servis:**
 
-7. Hubungi kami
-[Nama pemilik], [emel], [alamat].`;
+- Butiran akaun: alamat emel dan kata laluan. Kata laluan disimpan dalam bentuk yang disulitkan sehala (hash), jadi kami tidak dapat melihatnya.
+- Profil: nama atau nama perniagaan, nama pautan profil, penerangan, senarai servis dan harga, kawasan servis, waktu operasi dan ketersediaan, serta gambar profil, gambar sampul dan galeri.
+- Nombor telefon atau WhatsApp, jika anda memilih untuk memaparkannya.
+- Maklumat bayaran untuk pelanggan: nama bank, nama pemegang akaun, nombor akaun dan kod QR bayaran yang anda masukkan supaya pelanggan boleh membayar deposit atau baki terus kepada anda.
+- Keahlian: tarikh tempoh percubaan, tarikh tamat keahlian, nombor rujukan bayaran dan rekod kelulusan, serta bukti bayaran yang anda hantar kepada kami melalui WhatsApp.
 
-const termsDraft = `TERMA PENGGUNAAN SERVICE LINK
-Tarikh berkuat kuasa: [tarikh]
+**Pelanggan:**
 
-Dengan menggunakan Service Link, anda bersetuju dengan terma ini.
+- Nama, nombor telefon bimbit dan alamat emel (pilihan).
+- Butiran tempahan: servis yang dipilih, tarikh dan masa, negeri dan kawasan, nota kepada penyedia dan butiran majlis jika berkaitan.
+- Status bayaran tempahan, contohnya apabila anda menandakan bahawa anda sudah membayar, serta rekod perubahan status tempahan.
+- Pautan peribadi tempahan anda. Kami menyimpan versi berkod (hash) pautan itu sahaja.
 
-1. Tentang Service Link
-Service Link ialah platform yang menyenaraikan penyedia servis dan membolehkan pelanggan membuat permintaan tempahan. Service Link bukan pihak dalam perjanjian servis antara pelanggan dan penyedia. Kualiti, harga dan pelaksanaan servis adalah tanggungjawab penyedia.
+**Data teknikal:**
 
-2. Akaun penyedia
-- Anda mesti memberi maklumat yang benar dan terkini.
-- Anda bertanggungjawab menjaga kata laluan dan semua aktiviti dalam akaun anda.
-- Anda hanya boleh menyenaraikan servis yang anda sah tawarkan.
+- Alamat IP, yang digunakan dalam bentuk berkod untuk mengehadkan cubaan log masuk dan permintaan yang berlebihan.
+- Log pelayan asas daripada pembekal pengehosan kami, seperti jenis pelayar dan masa akses, untuk keselamatan dan membaiki masalah.
 
-3. Tempoh percubaan dan keahlian
-- Penyedia baharu mendapat tempoh percubaan penuh selama 45 hari bermula dari pengesahan emel.
-- Selepas itu, keahlian berbayar diperlukan untuk terus menerima tempahan baharu. Harga dan pakej seperti di halaman harga Service Link.
-- Bayaran dibuat terus kepada kami (pindahan bank atau QR) dan bukti bayaran dihantar melalui butang WhatsApp. Keahlian diaktifkan selepas bayaran disahkan.
-- Jika keahlian tamat, profil anda kekal dipaparkan tetapi tidak boleh menerima tempahan baharu sehingga diperbaharui.
-- [dasar bayaran balik]
+**Maklumat yang tidak perlu anda berikan:** Jangan masukkan maklumat sensitif seperti nombor kad pengenalan, maklumat kesihatan atau butiran terperinci tentang kanak-kanak dalam nota tempahan, melainkan benar-benar perlu untuk servis itu. Jika anda memasukkannya, anda bersetuju maklumat itu dikongsi dengan penyedia bagi tujuan servis tersebut.
 
-4. Tempahan
-- Permintaan tempahan bukan tempahan yang disahkan sehingga penyedia mengesahkannya.
-- Pelanggan dan penyedia perlu berurusan dengan jujur dan menghormati masa yang dipersetujui.
-- Sebarang pertikaian tentang servis atau bayaran servis diselesaikan antara pelanggan dan penyedia.
+### 3. Tujuan kami menggunakan data
 
-5. Kandungan anda
-Anda kekal memiliki gambar dan teks yang anda muat naik. Anda memberi kami kebenaran untuk memaparkannya di Service Link. Jangan muat naik kandungan yang palsu, menyalahi undang-undang atau melanggar hak orang lain.
+- Membuka dan mengurus akaun, mengesahkan emel dan menetapkan semula kata laluan.
+- Memaparkan profil awam penyedia.
+- Menghantar permintaan tempahan kepada penyedia dan membolehkan kedua-dua pihak mengurus tempahan.
+- Memaparkan maklumat bayaran penyedia kepada pelanggan yang membuat tempahan dengannya.
+- Mengurus tempoh percubaan dan keahlian, termasuk menyemak bayaran keahlian.
+- Menjaga keselamatan platform, mencegah spam dan penipuan, serta membaiki masalah teknikal.
+- Menjawab pertanyaan, permintaan dan aduan.
+- Mematuhi undang-undang.
 
-6. Larangan
-- Menyalahgunakan platform, menghantar spam atau menipu pengguna lain.
-- Cuba menceroboh atau mengganggu sistem.
-- Menggunakan data pengguna lain untuk tujuan selain tempahan.
-Kami boleh menggantung atau menutup akaun yang melanggar terma ini.
+Kami tidak menjual data peribadi anda dan tidak menggunakannya untuk iklan pihak ketiga. Kami menghantar emel berkaitan akaun, seperti pengesahan emel, tetapan semula kata laluan dan notis perubahan dasar. Kami tidak menghantar emel pemasaran tanpa persetujuan anda.
 
-7. Had tanggungjawab
-Service Link disediakan "seadanya". Setakat yang dibenarkan oleh undang-undang, kami tidak bertanggungjawab atas kerugian yang timbul daripada servis yang diberikan oleh penyedia atau gangguan pada platform.
+### 4. Maklumat wajib dan pilihan
 
-8. Perubahan terma
-Kami mungkin mengemas kini terma ini. Penggunaan berterusan selepas perubahan bermakna anda menerimanya.
+Bagi penyedia, alamat emel dan kata laluan adalah wajib. Bagi pelanggan, nama dan nombor telefon bimbit adalah wajib. Tanpa maklumat ini, kami tidak dapat membuka akaun atau menghantar permintaan tempahan. Maklumat lain adalah pilihan.
 
-9. Undang-undang
-Terma ini tertakluk kepada undang-undang Malaysia.
+### 5. Siapa yang boleh melihat data anda
 
-10. Hubungi kami
-[Nama pemilik], [emel].`;
+- **Orang awam:** profil awam penyedia, termasuk nombor WhatsApp jika penyedia memilih untuk memaparkannya.
+- **Penyedia:** butiran tempahan pelanggan yang membuat tempahan dengannya.
+- **Pelanggan:** maklumat bayaran penyedia bagi tempahan yang berkaitan.
+- **Kami:** untuk sokongan, pengurusan keahlian dan keselamatan.
+- **Pembekal servis kami:** Cloudflare, Inc. (pengehosan, pangkalan data, storan gambar dan keselamatan) dan Brevo (penghantaran emel akaun). Mereka memproses data bagi pihak kami sahaja.
+- **WhatsApp:** apabila anda menekan butang WhatsApp, aplikasi WhatsApp dibuka. Perbualan di WhatsApp tertakluk kepada dasar privasi WhatsApp, dan kami tidak melihatnya kecuali mesej yang dihantar kepada kami.
+- **Pihak berkuasa:** jika dikehendaki oleh undang-undang atau untuk melindungi hak dan keselamatan pengguna.
+- **Pemilik baharu:** jika Service Link dijual atau dipindahkan, data boleh dipindahkan kepada pemilik baharu yang akan terikat dengan dasar ini.
+
+### 6. Pemindahan data ke luar Malaysia
+
+Pembekal servis kami menyimpan dan memproses data di pusat data di luar Malaysia, termasuk di rantau Asia Pasifik, Eropah dan Amerika Syarikat. Kami memilih pembekal yang mempunyai langkah perlindungan data yang kukuh.
+
+### 7. Tempoh simpanan
+
+- **Akaun penyedia:** selagi akaun aktif. Jika anda meminta akaun ditutup, kami akan memadam akaun, profil dan gambar anda dalam tempoh 30 hari.
+- **Tempahan:** disimpan selama 2 tahun selepas tarikh tempahan, kemudian dipadam atau dijadikan tanpa nama.
+- **Rekod bayaran keahlian:** disimpan sehingga 7 tahun bagi tujuan cukai dan perakaunan.
+- **Data teknikal:** disimpan untuk tempoh yang singkat sahaja. Pautan pengesahan dan tetapan semula kata laluan tamat tempoh dengan sendirinya.
+
+### 8. Keselamatan
+
+Kami menggunakan sambungan HTTPS, menyimpan kata laluan dan pautan peribadi dalam bentuk berkod, mengehadkan akses mengikut peranan dan mengehadkan cubaan log masuk. Tiada sistem yang selamat sepenuhnya. Jika berlaku pencerobohan data yang mungkin menyebabkan kemudaratan yang ketara, kami akan memaklumkan pengguna yang terjejas dan pihak berkuasa seperti yang dikehendaki oleh undang-undang.
+
+### 9. Kuki dan storan pelayar
+
+Service Link tidak menggunakan kuki iklan atau penjejak pihak ketiga. Kami menggunakan storan setempat pelayar (local storage) untuk menyimpan sesi log masuk, sehingga 30 hari atau sehingga anda log keluar, dan pilihan bahasa anda. Cloudflare mungkin menetapkan kuki teknikal untuk tujuan keselamatan. Anda boleh memadam storan ini melalui tetapan pelayar, tetapi anda perlu log masuk semula.
+
+### 10. Hak anda
+
+Di bawah PDPA, anda berhak untuk:
+
+- meminta salinan data peribadi anda;
+- membetulkan data yang tidak tepat (penyedia juga boleh mengemas kini profil sendiri dalam papan pemuka);
+- menarik balik persetujuan dan meminta akaun atau data anda dipadam;
+- meminta kami berhenti menghantar sebarang mesej pemasaran;
+- meminta salinan data anda dalam format digital, setakat yang dibenarkan oleh undang-undang.
+
+Untuk membuat permintaan, emel kepada svanistelrooy901@gmail.com dengan nama anda, alamat emel atau nombor telefon yang digunakan di Service Link, dan permintaan anda. Kami mungkin meminta pengesahan identiti sebelum bertindak. Kami akan membalas dalam tempoh 21 hari. Bagi data tempahan, kami akan memadam data dalam sistem kami, tetapi salinan yang telah disimpan sendiri oleh penyedia, contohnya nombor telefon dalam telefon mereka, berada di luar kawalan kami.
+
+Jika anda tidak berpuas hati dengan jawapan kami, anda boleh membuat aduan kepada Jabatan Perlindungan Data Peribadi (JPDP).
+
+### 11. Kanak-kanak
+
+Penyedia mestilah berumur 18 tahun ke atas. Pelanggan di bawah 18 tahun perlu mendapat kebenaran ibu bapa atau penjaga. Tempahan bagi servis yang melibatkan kanak-kanak, seperti pengasuh, hendaklah dibuat oleh ibu bapa atau penjaga, yang bersetuju bahawa maklumat minimum tentang kanak-kanak itu dikongsi dengan penyedia.
+
+### 12. Perubahan dasar
+
+Kami mungkin mengemas kini dasar ini. Tarikh berkuat kuasa di atas menunjukkan versi terkini. Bagi perubahan besar, kami akan memaklumkan melalui emel atau notis di Service Link sekurang-kurangnya 7 hari sebelum ia berkuat kuasa.
+
+### 13. Hubungi kami
+
+Mohd Safwan Bin Bukhari, Service Link (Digital Sambal)
+
+Emel: svanistelrooy901@gmail.com`;
+
+const termsText = `## TERMA PENGGUNAAN SERVICE LINK
+
+**Tarikh berkuat kuasa:** 24 Disember 2026
+
+Terma ini ialah perjanjian antara anda dan Mohd Safwan Bin Bukhari, pengendali Service Link (“kami”). Dengan mendaftar atau menggunakan Service Link, anda bersetuju dengan Terma ini dan Dasar Privasi Service Link. Jika anda tidak bersetuju, sila jangan gunakan Service Link.
+
+### 1. Takrif
+
+- **Service Link** atau **Platform:** laman web dan aplikasi Service Link.
+- **Penyedia:** individu atau perniagaan yang menyenaraikan servis di Service Link.
+- **Pelanggan:** sesiapa yang membuat permintaan tempahan dengan penyedia.
+- **Tempahan:** permintaan untuk servis yang dibuat melalui Service Link.
+- **Keahlian:** langganan berbayar yang membolehkan penyedia menerima tempahan baharu.
+
+### 2. Tentang Service Link
+
+Service Link ialah platform yang menyenaraikan penyedia servis dan membolehkan pelanggan membuat permintaan tempahan. Kami hanya menghubungkan pelanggan dengan penyedia.
+
+Kami bukan pihak dalam perjanjian servis antara pelanggan dan penyedia, dan kami bukan majikan, ejen atau rakan kongsi penyedia. Kami tidak menyemak latar belakang, kelayakan atau lesen penyedia, dan tidak menjamin kualiti, keselamatan atau ketepatan masa servis mereka. Pelanggan digalakkan menyemak sendiri portfolio, ulasan dan kelayakan penyedia sebelum membuat tempahan, terutamanya bagi servis di rumah seperti pengasuh dan penjaga pantang.
+
+### 3. Kelayakan
+
+- Anda mestilah berumur 18 tahun ke atas dan berupaya untuk memasuki kontrak. Pelanggan di bawah 18 tahun perlu mendapat kebenaran ibu bapa atau penjaga.
+- Service Link ditujukan untuk servis di Malaysia.
+
+### 4. Akaun
+
+- Setiap penyedia hanya boleh mempunyai satu akaun, kecuali dengan kebenaran kami.
+- Anda mesti memberikan maklumat yang benar dan terkini.
+- Anda bertanggungjawab menjaga kata laluan anda dan atas semua aktiviti dalam akaun anda. Maklumkan kepada kami segera di svanistelrooy901@gmail.com jika anda mengesyaki akaun anda telah digunakan tanpa kebenaran.
+- Kami boleh menolak pendaftaran atau menutup akaun mengikut Seksyen 11.
+
+### 5. Tanggungjawab penyedia
+
+- Pastikan profil, servis, harga, kawasan servis dan ketersediaan anda tepat dan terkini.
+- Tawarkan hanya servis yang sah dan yang anda layak berikan, serta pegang sebarang lesen atau permit yang diperlukan.
+- Anda menetapkan harga dan terma servis anda sendiri, termasuk deposit, pembatalan dan bayaran balik kepada pelanggan. Maklumkan terma ini dengan jelas kepada pelanggan sebelum menerima sebarang bayaran.
+- Balas permintaan tempahan dalam tempoh yang munasabah dan tunaikan tempahan yang telah anda sahkan.
+- Akaun bank dan kod QR yang anda paparkan mestilah milik anda sendiri. Sahkan bayaran pelanggan dengan jujur.
+- Gunakan data pelanggan hanya untuk tempahan berkaitan. Jangan hantar mesej pemasaran tanpa persetujuan pelanggan, dan patuhi PDPA.
+- Anda bertanggungjawab ke atas cukai, insurans dan keselamatan semasa memberikan servis.
+- Berkelakuan secara profesional dan menghormati pelanggan.
+
+### 6. Tanggungjawab pelanggan
+
+- Berikan maklumat tempahan yang benar dan hadir atau beri akses pada masa yang dipersetujui.
+- Baca harga, deposit dan terma penyedia sebelum membuat bayaran.
+- Bayar terus kepada penyedia seperti yang dipersetujui dan simpan bukti bayaran.
+- Tandakan tempahan sebagai sudah dibayar hanya selepas anda benar-benar membuat bayaran.
+- Layan penyedia dengan hormat.
+
+### 7. Tempahan dan bayaran servis
+
+- Permintaan tempahan belum menjadi tempahan yang sah sehingga penyedia menerimanya.
+- Jika penyedia meminta deposit atau bayaran, tempahan hanya disahkan selepas penyedia mengesahkan bayaran itu diterima sebelum tarikh akhir bayaran. Slot tidak dikunci selagi bayaran belum disahkan.
+- Semua bayaran servis dibuat terus antara pelanggan dan penyedia, di luar Service Link. Kami tidak memegang, memproses atau menjamin bayaran itu, dan tidak bertanggungjawab atas bayaran yang hilang, lewat atau dibuat ke akaun yang salah.
+- Pembatalan, perubahan dan bayaran balik servis tertakluk kepada terma penyedia dan persetujuan antara pelanggan dan penyedia.
+- Sebarang pertikaian tentang servis atau bayaran servis hendaklah diselesaikan antara pelanggan dan penyedia. Atas permintaan, kami boleh membantu menyemak rekod tempahan, tetapi kami tidak wajib berbuat demikian dan pandangan kami tidak mengikat mana-mana pihak. Pihak-pihak boleh mendapatkan remedi melalui saluran undang-undang, seperti Tribunal Tuntutan Pengguna Malaysia.
+- Kami tidak akan sesekali meminta pelanggan membayar ke akaun Service Link bagi servis penyedia.
+
+### 8. Tempoh percubaan dan keahlian penyedia
+
+- **Tempoh percubaan:** penyedia baharu mendapat tempoh percubaan percuma selama 45 hari dengan semua ciri, bermula dari tarikh emel disahkan. Tempoh percubaan diberikan sekali sahaja bagi setiap penyedia. Tiada caj automatik selepas tempoh percubaan tamat.
+- **Harga:** tahun pertama RM49 untuk 12 bulan, sekali sahaja bagi penyedia baharu. Pembaharuan seterusnya ialah RM29.70 bagi setiap 3 bulan atau RM99 setahun. Tiada pelan bulanan. Harga terkini di halaman harga Service Link diguna pakai.
+- **Cara bayaran:** bayar melalui pindahan bank atau QR ke akaun yang dipaparkan dalam papan pemuka Service Link, dengan menyatakan nombor rujukan bayaran anda. Hantar bukti bayaran melalui butang WhatsApp dalam papan pemuka. Keahlian diaktifkan secara manual selepas kami mengesahkan bayaran, biasanya dalam tempoh 1 hari bekerja. Kami tidak akan meminta anda membayar ke akaun lain selain yang dipaparkan dalam papan pemuka.
+- **Tiada pembaharuan automatik:** anda bertanggungjawab memperbaharui keahlian sebelum ia tamat. Tarikh tamat dipaparkan dalam papan pemuka.
+- **Jika keahlian tamat:** profil anda kekal dipaparkan tetapi tidak boleh menerima tempahan baharu. Tempahan sedia ada kekal dalam rekod anda. Keahlian diaktifkan semula selepas bayaran pembaharuan disahkan.
+- **Perubahan harga:** kami akan memaklumkan sebarang perubahan harga sekurang-kurangnya 14 hari lebih awal. Perubahan harga tidak menjejaskan tempoh yang telah dibayar.
+- **Bayaran balik:** Yuran keahlian tidak dikembalikan selepas keahlian diaktifkan, kecuali bagi (a) bayaran berganda, (b) bayaran dengan nombor rujukan yang salah yang tidak dapat kami padankan, atau (c) bayaran bagi tempoh yang tidak dapat kami aktifkan. Dalam kes ini, bayaran dikembalikan sepenuhnya ke akaun bank anda dalam tempoh 14 hari selepas disahkan.
+
+### 9. Kandungan dan muat naik
+
+- Anda kekal memiliki gambar dan teks yang anda muat naik. Anda memberi kami lesen bukan eksklusif dan percuma untuk menyimpan, memaparkan dan mengubah saiz kandungan itu bagi tujuan mengendalikan Service Link, termasuk memaparkan profil anda dalam senarai penyedia. Kami tidak akan menggunakan gambar anda dalam iklan di luar Service Link tanpa kebenaran anda.
+- Anda mesti mempunyai hak ke atas kandungan yang anda muat naik, termasuk kebenaran daripada orang yang muncul dalam gambar, contohnya pelanggan dalam gambar portfolio anda.
+- Jangan muat naik kandungan yang palsu, mengelirukan, lucah, berunsur kebencian, menyalahi undang-undang atau melanggar hak orang lain.
+- Kami boleh membuang kandungan yang melanggar Terma ini tanpa notis.
+
+### 10. Penggunaan yang dilarang
+
+- Menawarkan servis yang menyalahi undang-undang atau memberikan maklumat palsu.
+- Menyamar sebagai orang atau perniagaan lain, atau menggunakan akaun bank orang lain.
+- Membuat tempahan palsu, menghantar spam atau menipu pengguna lain.
+- Mengumpul data pengguna lain, termasuk secara automatik, atau menggunakannya untuk tujuan selain tempahan.
+- Cuba menceroboh, mengganggu atau memintas had dan sistem keselamatan Service Link.
+- Mengganggu, mengugut atau menghina pengguna lain.
+
+### 11. Penggantungan dan penamatan
+
+- Kami boleh menggantung atau menutup akaun, dengan atau tanpa notis, jika anda melanggar Terma ini, jika kami mengesyaki penipuan, jika kami menerima aduan yang serius, atau jika dikehendaki oleh undang-undang.
+- Anda boleh menutup akaun anda pada bila-bila masa dengan menghantar emel kepada svanistelrooy901@gmail.com.
+- Apabila akaun ditutup, profil anda tidak lagi dipaparkan. Yuran keahlian tidak dikembalikan kecuali seperti yang dinyatakan dalam dasar bayaran balik di Seksyen 8.
+- Seksyen 7, 9, 13, 14 dan 15 terus terpakai selepas akaun ditutup.
+
+### 12. Ketersediaan platform
+
+Service Link masih dalam fasa awal. Kami mungkin menambah, mengubah atau menghentikan ciri, dan platform mungkin terganggu dari semasa ke semasa untuk penyelenggaraan atau disebabkan masalah teknikal. Kami berusaha menyimpan data dengan selamat, tetapi kami menggalakkan anda menyimpan rekod tempahan penting anda sendiri.
+
+### 13. Penafian dan had tanggungjawab
+
+- Service Link disediakan “seadanya” dan “sebagaimana tersedia”.
+- Setakat yang dibenarkan oleh undang-undang, kami tidak bertanggungjawab atas kerugian yang timbul daripada servis yang diberikan oleh penyedia, bayaran antara pelanggan dan penyedia, kelakuan mana-mana pengguna, atau gangguan pada platform. Kami juga tidak bertanggungjawab atas kerugian tidak langsung, seperti kehilangan keuntungan atau peluang perniagaan.
+- Jumlah tanggungjawab kami kepada anda tidak melebihi jumlah yuran keahlian yang anda bayar kepada kami dalam tempoh 12 bulan sebelum tuntutan, atau RM100, mengikut mana-mana yang lebih tinggi.
+- Tiada apa-apa dalam Terma ini mengehadkan hak yang tidak boleh dikecualikan di bawah undang-undang Malaysia, termasuk Akta Perlindungan Pengguna 1999.
+
+### 14. Tanggung rugi
+
+Penyedia bersetuju untuk menanggung rugi kami atas sebarang tuntutan, kerugian atau kos yang timbul daripada servis yang diberikan oleh penyedia, kandungan yang dimuat naik oleh penyedia, atau pelanggaran Terma ini oleh penyedia.
+
+### 15. Undang-undang dan bidang kuasa
+
+Terma ini tertakluk kepada undang-undang Malaysia. Sebarang pertikaian akan dirujuk kepada mahkamah atau tribunal di Malaysia.
+
+### 16. Perubahan terma
+
+Kami mungkin mengemas kini Terma ini. Bagi perubahan besar, kami akan memaklumkan melalui emel atau notis di Service Link sekurang-kurangnya 7 hari sebelum ia berkuat kuasa. Penggunaan berterusan selepas tarikh itu bermakna anda menerima Terma yang dikemas kini.
+
+### 17. Lain-lain
+
+- Terma ini dan Dasar Privasi ialah keseluruhan perjanjian antara anda dan kami berkaitan penggunaan Service Link.
+- Jika mana-mana bahagian Terma ini didapati tidak sah, bahagian lain kekal berkuat kuasa.
+- Jika kami tidak menguatkuasakan mana-mana hak, ini tidak bermakna kami melepaskan hak itu.
+
+### 18. Hubungi kami
+
+Mohd Safwan Bin Bukhari, Service Link (Digital Sambal)
+
+Emel: svanistelrooy901@gmail.com`;
 
 type Block = [tag: string, text: string];
 
-// Draft -> blocks: first line is the h1, "N. ..." lines are h2, "- " lines are li, the rest p.
-function draftBlocks(draft: string): Block[] {
-  return draft
+// Approved text -> blocks, with **bold** as the <strong> markup the page should hold. A line
+// that is only a **label:** is its own paragraph.
+function textBlocks(text: string): Block[] {
+  return text
     .split('\n')
     .filter((l) => l.trim())
-    .map((l, i): Block => {
-      if (i === 0) return ['h1', l];
+    .map((l) => l.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'))
+    .map((l): Block => {
+      if (l.startsWith('### ')) return ['h2', l.slice(4)];
+      if (l.startsWith('## ')) return ['h1', l.slice(3)];
       if (l.startsWith('- ')) return ['li', l.slice(2)];
-      if (/^\d+\. /.test(l)) return ['h2', l];
       return ['p', l];
     });
 }
 
+// Number of bullets in each run of consecutive bullets.
+function bulletRuns(blocks: Block[]): number[] {
+  return blocks
+    .map(([tag]) => (tag === 'li' ? 'x' : ' '))
+    .join('')
+    .split(/ +/)
+    .filter(Boolean)
+    .map((run) => run.length);
+}
+
 // Page source -> blocks: every h1/h2/p/li inside the <article>, JSX whitespace collapsed the
 // way React renders it (line breaks inside text become single spaces).
+const articleOf = (source: string) =>
+  source.slice(source.indexOf('<article'), source.indexOf('</article>'));
 function pageBlocks(source: string): Block[] {
-  const article = source.slice(source.indexOf('<article'), source.indexOf('</article>'));
-  return [...article.matchAll(/<(h1|h2|p|li)>([\s\S]*?)<\/\1>/g)].map(([, tag, body]) => [
+  return [...articleOf(source).matchAll(/<(h1|h2|p|li)>([\s\S]*?)<\/\1>/g)].map(([, tag, body]) => [
     tag,
     body.replace(/\s+/g, ' ').trim(),
   ]);
 }
 
-for (const [route, file, component, draft, h1] of [
-  ['/privasi', 'PrivacyPage', 'PrivacyPage', privacyDraft, 'DASAR PRIVASI SERVICE LINK'],
-  ['/terma', 'TermsPage', 'TermsPage', termsDraft, 'TERMA PENGGUNAAN SERVICE LINK'],
+for (const [route, file, component, approved, h1] of [
+  ['/privasi', 'PrivacyPage', 'PrivacyPage', privacyText, 'DASAR PRIVASI SERVICE LINK'],
+  ['/terma', 'TermsPage', 'TermsPage', termsText, 'TERMA PENGGUNAAN SERVICE LINK'],
 ] as const) {
   const page = read(`pages/${file}.tsx`);
 
@@ -130,43 +302,34 @@ for (const [route, file, component, draft, h1] of [
     assert.ok(app.includes(`import { ${component} } from './pages/${file}';`));
   });
 
-  test(`${route} renders Mamu's draft word for word, bullets as list items`, () => {
-    assert.deepEqual(pageBlocks(page), draftBlocks(draft));
+  test(`${route} renders Mamu's approved text word for word, bullets as list items`, () => {
+    assert.deepEqual(pageBlocks(page), textBlocks(approved));
     assert.equal(page.match(/<h1>/g)?.length, 1);
     assert.ok(page.includes(`<h1>${h1}</h1>`));
     // Every "- " bullet sits inside a <ul>, and no stray "- " text made it to the page.
-    const items = draftBlocks(draft).filter(([tag]) => tag === 'li').length;
+    const items = textBlocks(approved).filter(([tag]) => tag === 'li').length;
     assert.equal(page.match(/<li>/g)?.length, items);
     assert.doesNotMatch(page, />\s*- /);
+    // Each run of consecutive bullets is one <ul>, and no raw ** or ## markers are left.
+    const lists = [...articleOf(page).matchAll(/<ul>([\s\S]*?)<\/ul>/g)];
+    assert.deepEqual(
+      lists.map(([, list]) => list.match(/<li>/g)?.length),
+      bulletRuns(textBlocks(approved)),
+    );
+    assert.doesNotMatch(articleOf(page), /\*\*|##/);
   });
 
-  test(`${route} keeps every [ ] placeholder unfilled`, () => {
-    const placeholders = draft.match(/\[[^\]]+\]/g) ?? [];
-    assert.ok(placeholders.length >= 3);
-    const text = pageBlocks(page)
-      .map(([, s]) => s)
-      .join('\n');
-    assert.deepEqual(text.match(/\[[^\]]+\]/g), placeholders);
+  test(`${route} has no [ ] placeholder left`, () => {
+    assert.ok(pageBlocks(page).length > 0, 'article has text');
+    assert.doesNotMatch(articleOf(page), /[[\]]/);
   });
 
   test(`${route} body text is not routed through t()`, () => {
-    const article = page.slice(page.indexOf('<article'), page.indexOf('</article>'));
+    const article = articleOf(page);
     assert.doesNotMatch(article, /\bt\(/);
     assert.match(article, /lang="ms"/);
   });
 }
-
-test('privacy page placeholders: [tarikh], [emel] (twice), [Nama pemilik], [alamat]', () => {
-  const text = pageBlocks(read('pages/PrivacyPage.tsx')).join('\n');
-  for (const p of ['[tarikh]', '[Nama pemilik]', '[alamat]']) assert.ok(text.includes(p), p);
-  assert.equal(text.match(/\[emel\]/g)?.length, 2);
-});
-
-test('terms page placeholders: [tarikh], [dasar bayaran balik], [Nama pemilik], [emel]', () => {
-  const text = pageBlocks(read('pages/TermsPage.tsx')).join('\n');
-  for (const p of ['[tarikh]', '[dasar bayaran balik]', '[Nama pemilik]', '[emel]'])
-    assert.ok(text.includes(p), p);
-});
 
 const footerLinks =
   '<Link to="/privasi">Dasar Privasi</Link> · <Link to="/terma">Terma Penggunaan</Link>';

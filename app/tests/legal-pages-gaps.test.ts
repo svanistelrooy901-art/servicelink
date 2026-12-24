@@ -1,5 +1,5 @@
 // Gap guards for the legal pages (added by tester after mutation check): the <article> holds
-// ONLY the draft text (no extra text hidden in tags with attributes), every <li> sits inside a
+// ONLY the approved text (no extra text hidden in tags with attributes), every <li> sits inside a
 // <ul>, and the signup consent line can never become a checkbox in any quoting style.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,8 +25,8 @@ const articleText = (a: string) =>
     .trim();
 
 for (const [file, first, last] of [
-  ['PrivacyPage', 'DASAR PRIVASI SERVICE LINK', '[Nama pemilik], [emel], [alamat].'],
-  ['TermsPage', 'TERMA PENGGUNAAN SERVICE LINK', '[Nama pemilik], [emel].'],
+  ['PrivacyPage', 'DASAR PRIVASI SERVICE LINK', 'Emel: svanistelrooy901@gmail.com'],
+  ['TermsPage', 'TERMA PENGGUNAAN SERVICE LINK', 'Emel: svanistelrooy901@gmail.com'],
 ] as const) {
   const a = article(read(`pages/${file}.tsx`));
 
@@ -36,7 +36,7 @@ for (const [file, first, last] of [
     assert.doesNotMatch(inner, /\{/, 'no JSX expressions inside the article');
   });
 
-  test(`${file}: article text starts and ends exactly with the draft`, () => {
+  test(`${file}: article text starts and ends exactly with the approved text`, () => {
     const text = articleText(a);
     assert.ok(text.startsWith(first), 'starts with h1');
     assert.ok(text.endsWith(last), 'ends with the contact line');
