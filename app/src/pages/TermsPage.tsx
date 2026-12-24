@@ -1,5 +1,5 @@
-// Terma Penggunaan (/terma). Mamu's final, approved BM text, used word for word. Plain JSX on
-// purpose (not t() / bm.json): there is no English source.
+// Terma Penggunaan (/terma). Mamu's final, approved BM text, used word for word (approved 24
+// Dec 2026, 22:35 MYT). Plain JSX on purpose (not t() / bm.json): there is no English source.
 import { t } from '../i18n';
 import { Link } from 'react-router-dom';
 import { ServiceLinkBrand } from '../components/ServiceLinkBrand';
@@ -55,8 +55,8 @@ export function TermsPage() {
             Kami bukan pihak dalam perjanjian servis antara pelanggan dan penyedia, dan kami bukan
             majikan, ejen atau rakan kongsi penyedia. Kami tidak menyemak latar belakang, kelayakan
             atau lesen penyedia, dan tidak menjamin kualiti, keselamatan atau ketepatan masa servis
-            mereka. Pelanggan digalakkan menyemak sendiri portfolio, ulasan dan kelayakan penyedia
-            sebelum membuat tempahan, terutamanya bagi servis di rumah seperti pengasuh dan penjaga
+            mereka. Pelanggan digalakkan menyemak sendiri portfolio dan kelayakan penyedia sebelum
+            membuat tempahan, terutamanya bagi servis di rumah seperti pengasuh dan penjaga
             pantang.
           </p>
 
@@ -138,9 +138,10 @@ export function TermsPage() {
               Permintaan tempahan belum menjadi tempahan yang sah sehingga penyedia menerimanya.
             </li>
             <li>
-              Jika penyedia meminta deposit atau bayaran, tempahan hanya disahkan selepas penyedia
-              mengesahkan bayaran itu diterima sebelum tarikh akhir bayaran. Slot tidak dikunci
-              selagi bayaran belum disahkan.
+              Jika penyedia meminta deposit, slot ditahan sementara selepas penyedia menerima
+              permintaan, sehingga tarikh akhir bayaran. Tempahan disahkan selepas penyedia
+              mengesahkan bayaran diterima. Jika bayaran tidak disahkan sebelum tarikh akhir, slot
+              itu dilepaskan.
             </li>
             <li>
               Semua bayaran servis dibuat terus antara pelanggan dan penyedia, di luar Service Link.
@@ -190,9 +191,10 @@ export function TermsPage() {
               keahlian sebelum ia tamat. Tarikh tamat dipaparkan dalam papan pemuka.
             </li>
             <li>
-              <strong>Jika keahlian tamat:</strong> profil anda kekal dipaparkan tetapi tidak boleh
-              menerima tempahan baharu. Tempahan sedia ada kekal dalam rekod anda. Keahlian
-              diaktifkan semula selepas bayaran pembaharuan disahkan.
+              <strong>Jika keahlian tamat:</strong> anda masih boleh menerima tempahan baharu
+              selama 7 hari. Selepas itu, profil anda kekal dipaparkan tetapi tidak boleh menerima
+              tempahan baharu. Tempahan sedia ada kekal dalam rekod anda. Keahlian diaktifkan
+              semula selepas bayaran pembaharuan disahkan.
             </li>
             <li>
               <strong>Perubahan harga:</strong> kami akan memaklumkan sebarang perubahan harga

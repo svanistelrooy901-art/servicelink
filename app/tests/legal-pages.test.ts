@@ -32,8 +32,8 @@ Mohd Safwan Bin Bukhari ialah pengguna data bagi data peribadi yang diproses mel
 
 - Butiran akaun: alamat emel dan kata laluan. Kata laluan disimpan dalam bentuk yang disulitkan sehala (hash), jadi kami tidak dapat melihatnya.
 - Profil: nama atau nama perniagaan, nama pautan profil, penerangan, senarai servis dan harga, kawasan servis, waktu operasi dan ketersediaan, serta gambar profil, gambar sampul dan galeri.
-- Nombor telefon atau WhatsApp, jika anda memilih untuk memaparkannya.
-- Maklumat bayaran untuk pelanggan: nama bank, nama pemegang akaun, nombor akaun dan kod QR bayaran yang anda masukkan supaya pelanggan boleh membayar deposit atau baki terus kepada anda.
+- Nombor telefon atau WhatsApp jika anda memilih untuk memaparkannya, serta pautan media sosial anda.
+- Maklumat bayaran untuk pelanggan: nama bank, nama pemegang akaun, nombor akaun dan kod QR bayaran yang anda masukkan supaya pelanggan boleh membayar deposit atau baki terus kepada anda. Jika anda menggunakan invois, kami juga menyimpan butiran invois anda seperti nama dan nombor pendaftaran perniagaan, maklumat hubungan, alamat dan logo.
 - Keahlian: tarikh tempoh percubaan, tarikh tamat keahlian, nombor rujukan bayaran dan rekod kelulusan, serta bukti bayaran yang anda hantar kepada kami melalui WhatsApp.
 
 **Pelanggan:**
@@ -84,8 +84,8 @@ Pembekal servis kami menyimpan dan memproses data di pusat data di luar Malaysia
 
 ### 7. Tempoh simpanan
 
-- **Akaun penyedia:** selagi akaun aktif. Jika anda meminta akaun ditutup, kami akan memadam akaun, profil dan gambar anda dalam tempoh 30 hari.
-- **Tempahan:** disimpan selama 2 tahun selepas tarikh tempahan, kemudian dipadam atau dijadikan tanpa nama.
+- **Akaun penyedia:** selagi akaun aktif. Jika anda meminta akaun ditutup, kami akan memadam akaun, profil, gambar dan maklumat bayaran anda dalam tempoh 30 hari, kecuali rekod tempahan dan rekod bayaran keahlian yang disimpan seperti di bawah.
+- **Tempahan:** disimpan selagi perlu untuk mengurus tempahan, menyelesaikan pertikaian dan mematuhi undang-undang.
 - **Rekod bayaran keahlian:** disimpan sehingga 7 tahun bagi tujuan cukai dan perakaunan.
 - **Data teknikal:** disimpan untuk tempoh yang singkat sahaja. Pautan pengesahan dan tetapan semula kata laluan tamat tempoh dengan sendirinya.
 
@@ -143,7 +143,7 @@ Terma ini ialah perjanjian antara anda dan Mohd Safwan Bin Bukhari, pengendali S
 
 Service Link ialah platform yang menyenaraikan penyedia servis dan membolehkan pelanggan membuat permintaan tempahan. Kami hanya menghubungkan pelanggan dengan penyedia.
 
-Kami bukan pihak dalam perjanjian servis antara pelanggan dan penyedia, dan kami bukan majikan, ejen atau rakan kongsi penyedia. Kami tidak menyemak latar belakang, kelayakan atau lesen penyedia, dan tidak menjamin kualiti, keselamatan atau ketepatan masa servis mereka. Pelanggan digalakkan menyemak sendiri portfolio, ulasan dan kelayakan penyedia sebelum membuat tempahan, terutamanya bagi servis di rumah seperti pengasuh dan penjaga pantang.
+Kami bukan pihak dalam perjanjian servis antara pelanggan dan penyedia, dan kami bukan majikan, ejen atau rakan kongsi penyedia. Kami tidak menyemak latar belakang, kelayakan atau lesen penyedia, dan tidak menjamin kualiti, keselamatan atau ketepatan masa servis mereka. Pelanggan digalakkan menyemak sendiri portfolio dan kelayakan penyedia sebelum membuat tempahan, terutamanya bagi servis di rumah seperti pengasuh dan penjaga pantang.
 
 ### 3. Kelayakan
 
@@ -179,7 +179,7 @@ Kami bukan pihak dalam perjanjian servis antara pelanggan dan penyedia, dan kami
 ### 7. Tempahan dan bayaran servis
 
 - Permintaan tempahan belum menjadi tempahan yang sah sehingga penyedia menerimanya.
-- Jika penyedia meminta deposit atau bayaran, tempahan hanya disahkan selepas penyedia mengesahkan bayaran itu diterima sebelum tarikh akhir bayaran. Slot tidak dikunci selagi bayaran belum disahkan.
+- Jika penyedia meminta deposit, slot ditahan sementara selepas penyedia menerima permintaan, sehingga tarikh akhir bayaran. Tempahan disahkan selepas penyedia mengesahkan bayaran diterima. Jika bayaran tidak disahkan sebelum tarikh akhir, slot itu dilepaskan.
 - Semua bayaran servis dibuat terus antara pelanggan dan penyedia, di luar Service Link. Kami tidak memegang, memproses atau menjamin bayaran itu, dan tidak bertanggungjawab atas bayaran yang hilang, lewat atau dibuat ke akaun yang salah.
 - Pembatalan, perubahan dan bayaran balik servis tertakluk kepada terma penyedia dan persetujuan antara pelanggan dan penyedia.
 - Sebarang pertikaian tentang servis atau bayaran servis hendaklah diselesaikan antara pelanggan dan penyedia. Atas permintaan, kami boleh membantu menyemak rekod tempahan, tetapi kami tidak wajib berbuat demikian dan pandangan kami tidak mengikat mana-mana pihak. Pihak-pihak boleh mendapatkan remedi melalui saluran undang-undang, seperti Tribunal Tuntutan Pengguna Malaysia.
@@ -191,7 +191,7 @@ Kami bukan pihak dalam perjanjian servis antara pelanggan dan penyedia, dan kami
 - **Harga:** tahun pertama RM49 untuk 12 bulan, sekali sahaja bagi penyedia baharu. Pembaharuan seterusnya ialah RM29.70 bagi setiap 3 bulan atau RM99 setahun. Tiada pelan bulanan. Harga terkini di halaman harga Service Link diguna pakai.
 - **Cara bayaran:** bayar melalui pindahan bank atau QR ke akaun yang dipaparkan dalam papan pemuka Service Link, dengan menyatakan nombor rujukan bayaran anda. Hantar bukti bayaran melalui butang WhatsApp dalam papan pemuka. Keahlian diaktifkan secara manual selepas kami mengesahkan bayaran, biasanya dalam tempoh 1 hari bekerja. Kami tidak akan meminta anda membayar ke akaun lain selain yang dipaparkan dalam papan pemuka.
 - **Tiada pembaharuan automatik:** anda bertanggungjawab memperbaharui keahlian sebelum ia tamat. Tarikh tamat dipaparkan dalam papan pemuka.
-- **Jika keahlian tamat:** profil anda kekal dipaparkan tetapi tidak boleh menerima tempahan baharu. Tempahan sedia ada kekal dalam rekod anda. Keahlian diaktifkan semula selepas bayaran pembaharuan disahkan.
+- **Jika keahlian tamat:** anda masih boleh menerima tempahan baharu selama 7 hari. Selepas itu, profil anda kekal dipaparkan tetapi tidak boleh menerima tempahan baharu. Tempahan sedia ada kekal dalam rekod anda. Keahlian diaktifkan semula selepas bayaran pembaharuan disahkan.
 - **Perubahan harga:** kami akan memaklumkan sebarang perubahan harga sekurang-kurangnya 14 hari lebih awal. Perubahan harga tidak menjejaskan tempoh yang telah dibayar.
 - **Bayaran balik:** Yuran keahlian tidak dikembalikan selepas keahlian diaktifkan, kecuali bagi (a) bayaran berganda, (b) bayaran dengan nombor rujukan yang salah yang tidak dapat kami padankan, atau (c) bayaran bagi tempoh yang tidak dapat kami aktifkan. Dalam kes ini, bayaran dikembalikan sepenuhnya ke akaun bank anda dalam tempoh 14 hari selepas disahkan.
 

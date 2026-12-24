@@ -1,5 +1,5 @@
-// Dasar Privasi (/privasi). Mamu's final, approved BM text, used word for word. Plain JSX on
-// purpose (not t() / bm.json): there is no English source.
+// Dasar Privasi (/privasi). Mamu's final, approved BM text, used word for word (approved 24 Dec
+// 2026, 22:35 MYT). Plain JSX on purpose (not t() / bm.json): there is no English source.
 import { t } from '../i18n';
 import { Link } from 'react-router-dom';
 import { ServiceLinkBrand } from '../components/ServiceLinkBrand';
@@ -52,11 +52,15 @@ export function PrivacyPage() {
               harga, kawasan servis, waktu operasi dan ketersediaan, serta gambar profil, gambar
               sampul dan galeri.
             </li>
-            <li>Nombor telefon atau WhatsApp, jika anda memilih untuk memaparkannya.</li>
+            <li>
+              Nombor telefon atau WhatsApp jika anda memilih untuk memaparkannya, serta pautan media
+              sosial anda.
+            </li>
             <li>
               Maklumat bayaran untuk pelanggan: nama bank, nama pemegang akaun, nombor akaun dan kod
               QR bayaran yang anda masukkan supaya pelanggan boleh membayar deposit atau baki terus
-              kepada anda.
+              kepada anda. Jika anda menggunakan invois, kami juga menyimpan butiran invois anda
+              seperti nama dan nombor pendaftaran perniagaan, maklumat hubungan, alamat dan logo.
             </li>
             <li>
               Keahlian: tarikh tempoh percubaan, tarikh tamat keahlian, nombor rujukan bayaran dan
@@ -180,11 +184,13 @@ export function PrivacyPage() {
           <ul>
             <li>
               <strong>Akaun penyedia:</strong> selagi akaun aktif. Jika anda meminta akaun ditutup,
-              kami akan memadam akaun, profil dan gambar anda dalam tempoh 30 hari.
+              kami akan memadam akaun, profil, gambar dan maklumat bayaran anda dalam tempoh 30
+              hari, kecuali rekod tempahan dan rekod bayaran keahlian yang disimpan seperti di
+              bawah.
             </li>
             <li>
-              <strong>Tempahan:</strong> disimpan selama 2 tahun selepas tarikh tempahan, kemudian
-              dipadam atau dijadikan tanpa nama.
+              <strong>Tempahan:</strong> disimpan selagi perlu untuk mengurus tempahan,
+              menyelesaikan pertikaian dan mematuhi undang-undang.
             </li>
             <li>
               <strong>Rekod bayaran keahlian:</strong> disimpan sehingga 7 tahun bagi tujuan cukai
