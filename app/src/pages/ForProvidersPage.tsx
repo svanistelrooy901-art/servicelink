@@ -77,6 +77,9 @@ export function ForProvidersPage() {
           </Link>
         </div>
         <p className="market-footer">{t('Service Link · A Digital Sambal product')}</p>
+        <p className="legal-links">
+          <Link to="/privasi">Dasar Privasi</Link> · <Link to="/terma">Terma Penggunaan</Link>
+        </p>
       </main>
     </div>
   );

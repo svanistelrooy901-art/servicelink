@@ -312,6 +312,9 @@ export function MarketplacePage() {
           <Link to="/for-providers">{t('List your business')}</Link>
         </p>
         <p className="market-footer">{t('Service Link · A Digital Sambal product')}</p>
+        <p className="legal-links">
+          <Link to="/privasi">Dasar Privasi</Link> · <Link to="/terma">Terma Penggunaan</Link>
+        </p>
       </main>
     </div>
   );

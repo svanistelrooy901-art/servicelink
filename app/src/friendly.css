@@ -1529,3 +1529,39 @@ img.media-loading {
 .provider-sales-hero h1 {
   max-width: 520px;
 }
+/* Legal pages (/privasi, /terma): plain long-form reading layout. */
+.legal-page {
+  max-width: 720px;
+  margin: 24px auto 0;
+  color: #4d4650;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.legal-page h1 {
+  font-size: 26px;
+  margin-bottom: 8px;
+}
+.legal-page h2 {
+  font-size: 17px;
+  margin: 28px 0 8px;
+}
+.legal-page p,
+.legal-page ul {
+  margin: 0 0 12px;
+}
+.legal-page ul {
+  list-style: disc;
+  padding-left: 22px;
+}
+.legal-page li + li {
+  margin-top: 4px;
+}
+.legal-links {
+  text-align: center;
+  color: #746557;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.legal-links a {
+  color: #5b6f4d;
+}
